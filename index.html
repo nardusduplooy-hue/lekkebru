@@ -173,15 +173,14 @@ const SPOTS=[
 {id:'jannes-dark-coffee',name:"Jannes' Dark Coffee",type:'mobile',area:'Strand',lat:-34.113000,lng:18.822300,owner:true},
 {id:'jackies-coffee-parlor',name:"Jackie's Coffee Parlor",type:'fixed',area:'Strand',lat:-34.107500,lng:18.819100,owner:true},
 {id:'chilli-bean-co',name:'Chilli Bean Co',type:'fixed',area:'Strand',lat:-34.106163,lng:18.818331},
-{id:'colourful-trailer',name:'Colourful coffee trailer (name needed)',type:'mobile',area:'Strand',lat:-34.105183,lng:18.817688},
-{id:'glass-building-cafe',name:'Cafe in glass building (name needed)',type:'fixed',area:'Strand',lat:-34.104649,lng:18.817331},
+{id:'colourful-trailer',name:'Atma Coffee Strand Beach',type:'mobile',area:'Strand',lat:-34.105183,lng:18.817688},
+{id:'glass-building-cafe',name:'Bootlegger Beach Road',type:'fixed',area:'Strand',lat:-34.104649,lng:18.817331},
 {id:'black-trailer',name:'Bean Spoiled Coffee Strand',type:'mobile',area:'Strand',lat:-34.104912,lng:18.817329},
-{id:'blue-kiosk',name:'Blue beach kiosk (name needed)',type:'mobile',area:'Strand',lat:-34.104176,lng:18.816929},
+{id:'blue-kiosk',name:'Merkava Strand Beach',type:'mobile',area:'Strand',lat:-34.104176,lng:18.816929,note:'Beach kiosk near the waterpark.'},
 {id:'boutique-roastery',name:'The Boutique Roastery',type:'fixed',area:'Strand',lat:-34.095676,lng:18.812742}
 ,{id:'pajamas-and-jam',name:'Pajamas and Jam',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'32 Van Zyl St, Strand',web:'pajamasandjam.com',info:'Quirky eatery in the industrial area between Somerset West and Strand.'}
 ,{id:'oh-hello-coffee-stop',name:'Oh Hello Coffee Stop',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'Strand'}
 ,{id:'cape-cafe',name:'Cape Cafe',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'Strand'}
-,{id:'bootlegger-strand',name:'Bootlegger Strand',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'188 Beach Road, Strand',web:'ourcafes.bootlegger.coffee'}
 ,{id:'old-cape-cafe',name:'Old Cape Cafe',type:'fixed',area:"Gordon's Bay",lat:null,lng:null,src:'web',addr:"Gordon's Bay"}
 ,{id:'schoon-bright-street',name:'SCHOON Bright Street Cafe',type:'fixed',area:'Somerset West',lat:-34.079925,lng:18.84741,src:'web',addr:'3 Bright St, Audas Estate, Somerset West',web:'schoon.co.za'}
 ,{id:'babettes-bakery',name:"Babette's Bakery and Eatery",type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'43 Panorama Dr, The Links, Somerset West',web:'babettesbakery.net',info:'Farm-to-table bakery and eatery with a gluten-free focus.'}
@@ -195,7 +194,7 @@ const SPOTS=[
 ,{id:'snobs-coffee',name:'Snobs Coffee',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Somerset West',info:'Describes itself as a solar-powered coffee roastery and lounge.'}
 ,{id:'church-street-copper',name:'Church Street Copper Coffee',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Somerset West Night Shelter, Somerset West',info:'Coffee shop run from the Somerset West Night Shelter.'}
 ];
-const EXTRA={'merkava-coffee':{web:'merkavacoffee.co.za'},'belgian-waffle-house':{web:'belgianwafflehouse.co.za',addr:'97 Beach Rd, Strand'},'vida-e-caffe':{web:'vidaecaffe.com'},'osteria':{web:'osteria.co.za'},'curbside-coffee':{web:'curbsidecoffee.co.za'},'bootlegger':{web:'ourcafes.bootlegger.coffee'},'chilli-bean-co':{ig:'chillibeancompany'}};
+const EXTRA={'blue-kiosk':{web:'merkavacoffee.co.za'},'glass-building-cafe':{web:'ourcafes.bootlegger.coffee',addr:'188 Beach Road, Strand'},'merkava-coffee':{web:'merkavacoffee.co.za'},'belgian-waffle-house':{web:'belgianwafflehouse.co.za',addr:'97 Beach Rd, Strand'},'vida-e-caffe':{web:'vidaecaffe.com'},'osteria':{web:'osteria.co.za'},'curbside-coffee':{web:'curbsidecoffee.co.za'},'bootlegger':{web:'ourcafes.bootlegger.coffee'},'chilli-bean-co':{ig:'chillibeancompany'}};
 SPOTS.forEach(x=>Object.assign(x,EXTRA[x.id]||{}));
 const CATS=[['coffee','Coffee taste'],['view','View'],['social','Social and atmosphere'],['value','Value for money'],['service','Service and friendliness'],['food','Food and treats'],['comfort','Seating and comfort'],['reliability','Reliability (will they be there?)']];
 const ROASTS=['Light','Medium','Medium-dark','Dark','Not sure'];

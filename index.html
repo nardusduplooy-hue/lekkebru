@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="icon-180.png"/>
 <link rel="icon" type="image/png" href="icon-192.png"/>
 <link rel="manifest" href="manifest.webmanifest"/>
+<link rel="stylesheet" href="leaflet/leaflet.css"/>
 <title>LekkeBru</title>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
 <style>
@@ -117,6 +118,32 @@ a.btn{display:inline-block;text-decoration:none}
 .msgbox{background:var(--bg);border:0.5px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;margin:10px 0;white-space:pre-wrap;word-break:break-word}
 select.in{appearance:auto}
 .pill{border:0.5px solid var(--border);background:var(--card);border-radius:20px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--text);margin-left:8px}
+.leaflet-container{background:#E6EDF0;font-family:'DM Sans',sans-serif}
+.lmapbox{height:clamp(250px,38vh,330px);width:100%}
+.cupwrap{background:none;border:none}
+.cupm{position:relative;width:40px;height:46px}
+.cupm svg{width:40px;height:46px;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.cupm.sel svg{transform:scale(1.3);transform-origin:50% 92%}
+.lmapbox.zs .cupm svg{transform:scale(.58);transform-origin:50% 91%}
+.lmapbox.zm .cupm svg{transform:scale(.78);transform-origin:50% 91%}
+.lmapbox.zs .cupm.sel svg{transform:scale(.95)}
+.lmapbox.zm .cupm.sel svg{transform:scale(1.1)}
+.lmapbox.zs .cupm .glow,.lmapbox.zm .cupm .glow{bottom:2px}
+.cupm .glow{position:absolute;left:50%;bottom:4px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:rgba(46,204,113,.5);animation:glowpulse 1.4s ease-out infinite}
+@keyframes glowpulse{0%{transform:scale(.5);opacity:.8}100%{transform:scale(1.9);opacity:0}}
+.cupm.unv::before{content:"";position:absolute;left:1px;top:19px;width:38px;height:26px;border:2px dashed rgba(26,20,16,.5);border-radius:50%}
+.steam path{fill:none;stroke:#7A6F65;stroke-width:2.4;stroke-linecap:round;opacity:0;transform-box:fill-box;transform-origin:center}
+.live .steam path{animation:steam 1.6s ease-in-out infinite}
+.live .steam path:nth-child(2){animation-delay:.5s}
+.live .steam path:nth-child(3){animation-delay:1s}
+@keyframes steam{0%{opacity:0;transform:translateY(4px)}35%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+.cuptip{font-weight:500;font-size:12px;border-radius:6px}
+.cupi{flex:0 0 30px;width:30px;height:34px;display:block}
+.cupi svg{width:30px;height:34px;display:block}
+.lgi{display:inline-flex;align-items:center;gap:4px}
+.lgi svg{width:16px;height:18px}
+.lgi i{display:inline-block;width:14px;height:10px;border:1.5px dashed #1A1410;border-radius:50%}
+.selx{float:right;background:none;border:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;padding:0 4px}
 .file.alt{background:var(--card);color:var(--text);border:0.5px solid var(--border)}
 .badge-q{background:#9A8F84}
 .chipx{display:inline-block;font-size:11px;border:1px dashed var(--amber);color:#633806;border-radius:6px;padding:2px 7px;margin-right:6px}
@@ -125,6 +152,7 @@ select.in{appearance:auto}
 </head>
 <body>
 <div id="app"></div>
+<script src="leaflet/leaflet.js"></script>
 <script>
 const SPOTS=[
 {id:'on-the-go',name:'On the Go (name to confirm)',type:'fixed',area:"Gordon's Bay",lat:-34.157703,lng:18.868187},
@@ -237,50 +265,73 @@ function img(s,cls){const src=coverSrc(s);if(!src)return `<div class="${cls} ph"
 let state={area:'Strand',sel:null,detail:null,view:'customer',dtab:'about',draft:{},mainIdx:0,page:null,pid:null,ad:null,cl:null,pn:null,justAdded:false,claimDone:false,tags:'',hf:'',jp:null,jptags:'',oc:'',rg:null,owned:(()=>{try{const a=JSON.parse(localStorage.getItem('lekkebru:owned')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})(),admin:(()=>{try{return localStorage.getItem('lekkebru:admin')==='1'}catch(e){return false}})()};
 function initDraft(id){const s=spot(id);const sp=s&&s.owner?vend(id).special:null;state.draft={stitle:sp?sp.title:'',sdesc:sp?sp.desc:'',sprice:sp?sp.price:'',suntil:sp?sp.until:'',iname:'',iprice:''}}
 
-function layout(area){
-  const all=vis().filter(s=>s.area===area);
-  const list=all.filter(s=>s.lat!=null).sort((a,b)=>b.lat-a.lat);
-  list.forEach((s,i)=>s.n=i+1);
-  const unp=all.filter(s=>s.lat==null);unp.forEach(s=>{s.n=null});
-  if(!list.length)return {list,unp,W:380,H:500,sc:0.8};
-  const W=380,H=500,pad=48,R=92140,RL=111320;
-  const lat0=list.reduce((a,s)=>a+s.lat,0)/list.length,lng0=list.reduce((a,s)=>a+s.lng,0)/list.length;
-  list.forEach(s=>{s.mx=(s.lng-lng0)*R;s.my=-(s.lat-lat0)*RL});
-  const xs=list.map(s=>s.mx),ys=list.map(s=>s.my);
-  const minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys);
-  const sc=Math.min((W-2*pad)/Math.max(maxx-minx,1),(H-2*pad)/Math.max(maxy-miny,1),0.8);
-  list.forEach(s=>{s.x=W/2+(s.mx-(minx+maxx)/2)*sc;s.y=H/2+(s.my-(miny+maxy)/2)*sc;s.dx=s.x;s.dy=s.y});
-  for(let k=0;k<150;k++){for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const a=list[i],b=list[j];let vx=b.dx-a.dx,vy=b.dy-a.dy,d=Math.hypot(vx,vy);const m=27;if(d<m){if(d<0.01){vx=1;vy=0.3;d=1.04}const p=(m-d)/2,ux=vx/d,uy=vy/d;a.dx-=ux*p;a.dy-=uy*p;b.dx+=ux*p;b.dy+=uy*p}}}
-  return {list,unp,W,H,sc};
+const TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+let lmap=null,mapEl=null,markerLayer=null,lastFit=null,mapBusy=false;
+function partition(area){const all=vis().filter(x=>x.area===area);return {list:all.filter(x=>x.lat!=null),unp:all.filter(x=>x.lat==null)}}
+function cupSVG(col){
+  return `<svg viewBox="0 0 40 46" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g class="steam"><path d="M14 15c-3-3 3-5 0-9"/><path d="M20 15c-3-3 3-5 0-9"/><path d="M26 15c-3-3 3-5 0-9"/></g><path d="M8 20h24l-2.6 16.2a4.5 4.5 0 0 1-4.4 3.8h-10a4.5 4.5 0 0 1-4.4-3.8z" fill="${col}" stroke="#fff" stroke-width="1.6"/><path d="M32 23h2a4 4 0 0 1 0 8h-3.2" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="20" cy="43" rx="14" ry="2.6" fill="#5A3418" opacity=".85"/></svg>`;
 }
-
-function mapSVG(L){
-  const {list,W,H,sc}=L;
-  if(!list.length)return `<svg viewBox="0 0 380 180" role="img" aria-label="No pinned spots"><rect width="380" height="180" fill="#FAF7F0"/><text x="190" y="84" text-anchor="middle" font-size="14" fill="#7A6F65">No pinned spots here yet.</text><text x="190" y="108" text-anchor="middle" font-size="12" fill="#7A6F65">Open a spot below and drop its pin.</text></svg>`;
-  const A=list[0],Z=list[list.length-1];
-  let dx=Z.x-A.x,dy=Z.y-A.y;let len=Math.hypot(dx,dy);if(len<5){dx=0.5;dy=0.866;len=1}dx/=len;dy/=len;
-  let nx=-dy,ny=dx;if(nx>0){nx=-nx;ny=-ny}
-  let far=0;list.forEach(s=>{const d=(s.x-A.x)*nx+(s.y-A.y)*ny;if(d>far)far=d});
-  const off=Math.max(22,far+18),ext=400;
-  const E1=[A.x-dx*ext+nx*off,A.y-dy*ext+ny*off],E2=[Z.x+dx*ext+nx*off,Z.y+dy*ext+ny*off];
-  const bar=sc>0.4?100:500,barPx=bar*sc;
-  const coastal=COASTAL.includes(state.area);
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of ${esc(state.area)} coffee spots"><rect width="${W}" height="${H}" fill="#FAF7F0"/>`;
-  if(coastal){
-    s+=`<polygon points="${E1[0]},${E1[1]} ${E2[0]},${E2[1]} -30,${H+120} -30,-120" fill="#DCEBF7"/>`;
-    s+=`<line x1="${E1[0]}" y1="${E1[1]}" x2="${E2[0]}" y2="${E2[1]}" stroke="#F1E3C6" stroke-width="8"/>`;
-    s+=`<text x="26" y="${H/2}" font-size="12" fill="#378ADD" letter-spacing="3" text-anchor="middle" transform="rotate(-90 26 ${H/2})">FALSE BAY</text>`;
+function isOpenish(id){return status(id)==='open'||isLive(id)}
+function cupIcon(sp){return `<span class="cupi${isOpenish(sp.id)?' live':''}">${cupSVG(colour(sp.type))}</span>`}
+function orderRest(list){
+  const live=list.filter(x=>isOpenish(x.id)).sort((a,b)=>b.lat-a.lat),other=list.filter(x=>!isOpenish(x.id)).sort((a,b)=>(b.lat==null?-99:b.lat)-(a.lat==null?-99:a.lat));
+  return live.concat(other);
+}
+function ensureMap(){
+  if(typeof L==='undefined')return null;
+  if(!lmap){
+    mapEl=document.createElement('div');mapEl.className='lmapbox';
+    lmap=L.map(mapEl,{zoomControl:true,attributionControl:false,minZoom:10,maxZoom:19,zoomSnap:0.5}).setView([-34.1076,18.8211],14);
+    lmap.zoomControl.setPosition('topright');
+    L.control.attribution({prefix:false,position:'bottomleft'}).addTo(lmap);
+    L.tileLayer(TILE_URL,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(lmap);
+    markerLayer=L.layerGroup().addTo(lmap);
+    const sizeCups=()=>{const z=lmap.getZoom();mapEl.classList.toggle('zs',z<15);mapEl.classList.toggle('zm',z>=15&&z<16.5)};
+    lmap.on('zoomend',sizeCups);lmap.on('load',sizeCups);
+    ['movestart','zoomstart'].forEach(ev=>lmap.on(ev,()=>{mapBusy=true}));
+    ['moveend','zoomend'].forEach(ev=>lmap.on(ev,()=>{setTimeout(()=>{mapBusy=false},400)}));
   }
-  s+=`<g transform="translate(348,34)"><line x1="0" y1="14" x2="0" y2="-6" stroke="#1A1410" stroke-width="1.5"/><polygon points="0,-12 -5,-3 5,-3" fill="#1A1410"/><text x="-4" y="30" font-size="11" fill="#7A6F65">N</text></g>`;
-  s+=`<g transform="translate(${W-barPx-20},${H-18})"><line x1="0" y1="0" x2="${barPx}" y2="0" stroke="#1A1410" stroke-width="2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#1A1410" stroke-width="2"/><line x1="${barPx}" y1="-4" x2="${barPx}" y2="4" stroke="#1A1410" stroke-width="2"/><text x="0" y="-8" font-size="11" fill="#7A6F65">${bar} m</text></g>`;
-  list.forEach(p=>{if(Math.hypot(p.dx-p.x,p.dy-p.y)>4)s+=`<line x1="${p.x}" y1="${p.y}" x2="${p.dx}" y2="${p.dy}" stroke="#7A6F65" stroke-width="1"/>`;s+=`<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="#1A1410"/>`});
-  list.forEach(p=>{const on=state.sel===p.id,st=status(p.id),live=(st==='open'||isLive(p.id));
-    s+=`<g data-pin="${p.id}" style="cursor:pointer">${(p.user||p.src==='web')?`<circle cx="${p.dx}" cy="${p.dy}" r="${on?20:17}" fill="none" stroke="#1A1410" stroke-width="1.5" stroke-dasharray="3 3"/>`:''}${live?`<circle cx="${p.dx}" cy="${p.dy}" r="12" fill="#2ECC71" opacity="0.5" style="pointer-events:none"><animate attributeName="r" values="12;26;12" dur="1.3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.55;0;0.55" dur="1.3s" repeatCount="indefinite"/></circle>`:''}<circle cx="${p.dx}" cy="${p.dy}" r="${on?15:12}" fill="${live?'#17A05B':colour(p.type)}" stroke="${on?'#1A1410':'#fff'}" stroke-width="${on?3:2}">${live?'<animate attributeName="fill" values="#128A4C;#3FD982;#128A4C" dur="0.9s" repeatCount="indefinite"/>':''}</circle><text x="${p.dx}" y="${p.dy+4}" text-anchor="middle" font-size="12" font-weight="500" fill="#fff" style="pointer-events:none">${p.n}</text>${(st==='closed'&&!live)?`<circle cx="${p.dx+11}" cy="${p.dy-11}" r="6" fill="#A32D2D" stroke="#fff" stroke-width="1.8" style="pointer-events:none"/>`:''}</g>`});
-  if(state.sel){const p=list.find(q=>q.id===state.sel);if(p){const w=Math.min(p.name.length*6.4+16,230),lx=Math.min(Math.max(p.dx-w/2,6),W-w-6),ly=p.dy-34;
-    s+=`<g style="pointer-events:none"><rect x="${lx}" y="${ly}" width="${w}" height="22" rx="6" fill="#1A1410"/><text x="${lx+w/2}" y="${ly+15}" text-anchor="middle" font-size="12" fill="#fff">${esc(p.name.length>34?p.name.slice(0,33)+'...':p.name)}</text></g>`}}
-  return s+'</svg>';
+  return lmap;
 }
-
+function updateMarkers(){
+  markerLayer.clearLayers();
+  const P=partition(state.area),seen={};
+  P.list.forEach(sp=>{
+    const key=sp.lat.toFixed(5)+','+sp.lng.toFixed(5),i=seen[key]=(seen[key]||0)+1;
+    const lat=sp.lat,lng=sp.lng+(i-1)*0.00007;
+    const live=isOpenish(sp.id),sel=state.sel===sp.id,unv=!!(sp.user||sp.src==='web');
+    const icon=L.divIcon({className:'cupwrap',html:`<div class="cupm${live?' live':''}${sel?' sel':''}${unv?' unv':''}">${live?'<span class="glow"></span>':''}${cupSVG(colour(sp.type))}</div>`,iconSize:[40,46],iconAnchor:[20,42]});
+    const m=L.marker([lat,lng],{icon,title:sp.name,alt:sp.name,zIndexOffset:sel?1000:(live?500:0)});
+    m.on('click',()=>selectSpot(sp.id));
+    if(sel)m.bindTooltip(sp.name,{permanent:true,direction:'top',offset:[0,-38],className:'cuptip'});
+    m.addTo(markerLayer);
+  });
+}
+function mountMap(){
+  const slot=document.getElementById('mapslot');if(!slot)return;
+  if(!ensureMap()){slot.innerHTML='<div style="padding:30px 16px;text-align:center;color:var(--muted);font-size:13px">The map could not load.</div>';return}
+  if(mapEl.parentNode!==slot)slot.appendChild(mapEl);
+  lmap.invalidateSize(false);
+  updateMarkers();
+  {const z=lmap.getZoom();mapEl.classList.toggle('zs',z<15);mapEl.classList.toggle('zm',z>=15&&z<16.5)}
+  const P=partition(state.area);
+  if(lastFit!==state.area){
+    if(P.list.length>1)lmap.fitBounds(L.latLngBounds(P.list.map(x=>[x.lat,x.lng])),{paddingTopLeft:[40,72],paddingBottomRight:[64,70],maxZoom:17,animate:false});
+    else if(P.list.length===1)lmap.setView([P.list[0].lat,P.list[0].lng],16,{animate:false});
+    lastFit=state.area;
+    {const z=lmap.getZoom();mapEl.classList.toggle('zs',z<15);mapEl.classList.toggle('zm',z>=15&&z<16.5)}
+  }
+  if(state.mapFocus){
+    const sp=spot(state.mapFocus);
+    if(sp&&sp.lat!=null)lmap.setView([sp.lat,sp.lng],Math.max(lmap.getZoom(),16),{animate:true});
+    state.mapFocus=null;
+  }
+  if(state.scrollTop){state.scrollTop=false;window.scrollTo({top:Math.max(0,slot.getBoundingClientRect().top+window.scrollY-64),behavior:'smooth'})}
+}
+function selectSpot(id){
+  const sp=spot(id);if(!sp)return;
+  state.area=sp.area;state.sel=id;state.mapFocus=id;state.scrollTop=true;render();
+}
 function specialLine(v){const sp=v&&v.special;return sp?`${esc(sp.title)}${sp.price?' · '+esc(sp.price):''}${sp.until?' · until '+esc(sp.until):''}`:''}
 
 // ===== Live check-ins ("I just bought a coffee") =====
@@ -303,7 +354,7 @@ try{reported=JSON.parse(localStorage.getItem('lekkebru:reported')||'[]')}catch(e
 try{mine=JSON.parse(localStorage.getItem('lekkebru:mine')||'[]')}catch(e){mine=[]}
 function saveMine(){try{localStorage.setItem('lekkebru:mine',JSON.stringify(mine.slice(-300)))}catch(e){}}
 function saveReported(){try{localStorage.setItem('lekkebru:reported',JSON.stringify(reported.slice(-300)))}catch(e){}}
-function softRender(){const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;render()}
+function softRender(){const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(mapBusy)return;render()}
 async function loadShared(){
   if(!sbOn()||sbBusy)return;sbBusy=true;
   try{
@@ -384,32 +435,41 @@ function sendContrib(onlyId){
   files.forEach(f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()});
 }
 function shareText(msg){if(navigator.share){navigator.share({title:'LekkeBru',text:msg}).catch(()=>{})}else window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank')}
-function home(){
-  const L=layout(state.area),all=L.list.concat(L.unp);
-  const sel=state.sel&&all.find(s=>s.id===state.sel);
-  let h=`<div class="top"><div class="wm">${logo()}Lekke<em>Bru</em></div><div style="display:flex;align-items:center"><span style="font-size:12px;color:var(--muted)">${state.admin?'Admin &middot; ':''}${vis().length} spots</span><button class="pill" data-owners="1">Owners</button></div></div>
-  <div class="hero"><h1>Where's the lekker coffee,<br><em>bru?</em></h1><p>Tap a pin to see who's there, what's open and what's on today.</p></div>
-  <div class="tabs">${areas().map(a=>`<button class="tab${a===state.area?' on':''}" data-area="${esc(a)}">${esc(a)}</button>`).join('')}</div>${tickerHTML()}
-  <div class="mapwrap">${mapSVG(L)}</div>
-  <div class="legend"><span><i style="background:#1D6B4B"></i>Fixed shop</span><span><i style="background:#BA7517"></i>Mobile trailer or kiosk</span><span><i style="background:#fff;border:1.5px dashed #1A1410;box-sizing:border-box"></i>Not verified yet</span><span><i style="background:#17A05B;animation:blinkdot 1s ease-in-out infinite"></i>Flashing green = open now or just visited</span></div>`;
-  if(sel){const v=sel.owner?vend(sel.id):null,ig=igOf(sel);
-    const about=sel.owner?(v.about?esc(v.about):''):(sel.src==='web'?'Found online and not verified yet. Help out: pin it, add a photo and rate it.':(sel.user?'Added by a visitor. The owner has not claimed it yet.':'The owner has not added details yet.'));
-    h+=`<div class="prev2" id="pv"><div style="display:flex;gap:12px;align-items:center">${img(sel,'thumb')}<div style="flex:1;min-width:0"><div class="pv-name">${sel.n?sel.n+'. ':''}${esc(sel.name)}</div><div class="pv-sub"><span class="chip ${sel.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(sel.type)}</span>${statusChip(sel.id)}${sel.lat==null?'<span class="chipx">needs a pin</span>':''}</div>${ig?`<div class="pv-sub">@${esc(ig)}</div>`:''}</div></div>${(()=>{const ev=lastEvent(sel.id,TICKER_MS);return ev?`<div class="spec-strip" style="background:var(--green-l);color:var(--green-d)"><b>${esc(evText(ev))}</b> &middot; ${ago(ev.at)}</div>`:''})()}${v&&v.special?`<div class="spec-strip"><b>Today</b> ${specialLine(v)}</div>`:''}${about?`<div class="blurb">${about}</div>`:''}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-open="${sel.id}">See details</button><button class="btn alt" data-rate="${sel.id}">Ratings</button>${sel.lat==null?`<button class="btn alt" data-pinit="${sel.id}">Pin it</button>`:''}</div>
+function selCardHTML(sel){
+  const v=sel.owner?vend(sel.id):null,ig=igOf(sel);
+  const about=sel.owner?(v.about?esc(v.about):''):(sel.src==='web'?'Found online and not verified yet. Help out: pin it, add a photo and rate it.':(sel.user?'Added by a visitor. The owner has not claimed it yet.':'The owner has not added details yet.'));
+  const ev=lastEvent(sel.id,TICKER_MS);
+  return `<div class="prev2" id="pv"><button class="selx" data-selclear="1" aria-label="Close">&times;</button><div style="display:flex;gap:12px;align-items:center">${img(sel,'thumb')}<div style="flex:1;min-width:0"><div class="pv-name">${esc(sel.name)}</div><div class="pv-sub"><span class="chip ${sel.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(sel.type)}</span>${statusChip(sel.id)}${sel.lat==null?'<span class="chipx">needs a pin</span>':''}</div>${ig?`<div class="pv-sub">@${esc(ig)}</div>`:''}</div></div>
+    ${ev?`<div class="spec-strip" style="background:var(--green-l);color:var(--green-d)"><b>${esc(evText(ev))}</b> &middot; ${ago(ev.at)}</div>`:''}${v&&v.special?`<div class="spec-strip"><b>Today</b> ${specialLine(v)}</div>`:''}${about?`<div class="blurb">${about}</div>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-open="${sel.id}">See details</button><button class="btn alt" data-rate="${sel.id}">Ratings</button>${sel.lat==null?`<button class="btn alt" data-pinit="${sel.id}">Pin it</button>`:''}</div>
     <button class="btn full" style="background:var(--green);margin-top:10px" data-bought="${sel.id}">I just bought a coffee</button>
     <input class="in" style="margin-top:10px" data-jptags="1" value="${esc(state.jptags)}" placeholder="Tag friends (optional): Jannes, @jackie"/>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="file" style="margin-top:0">Take photo<input type="file" accept="image/*" capture="environment" data-upload="vphoto" data-spot="${sel.id}"/></label><label class="file alt" style="margin-top:0">Add from photos<input type="file" accept="image/*" multiple data-upload="vphoto" data-spot="${sel.id}"/></label></div>
     ${(state.jp&&state.jp.id===sel.id)?`<div class="spec-strip" style="background:var(--green-l);color:var(--green-d);margin-top:10px"><div style="display:flex;gap:10px;align-items:center"><img src="${state.jp.src}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover"/><div><b>${sbOn()&&shared[sel.id]&&shared[sel.id].some(q=>q.src===state.jp.src)?'Photo shared with everyone.':'Photo added.'}</b>${state.jp.tags.length?'<br>With '+state.jp.tags.map(esc).join(', '):''}</div></div><button class="btn" data-jpshare="1">Tell friends</button></div>`:''}</div>`;
-  }else h+=`<div class="prev">Tap a pin on the map or a name below.</div>`;
+}
+function home(){
+  const P=partition(state.area),all=P.list.concat(P.unp);
+  const sel=state.sel?all.find(s=>s.id===state.sel):null;
+  const rest=orderRest(P.list.filter(s=>!sel||s.id!==sel.id));
+  const unp=P.unp.filter(s=>!sel||s.id!==sel.id);
+  let h=`<div class="top"><div class="wm">${logo()}Lekke<em>Bru</em></div><div style="display:flex;align-items:center"><span style="font-size:12px;color:var(--muted)">${state.admin?'Admin &middot; ':''}${vis().length} spots</span><button class="pill" data-owners="1">Owners</button></div></div>
+  <div class="hero" style="padding:12px 20px 0"><h1 style="font-size:21px">Where's the lekker coffee, <em>bru?</em></h1></div>
+  <div class="tabs" style="padding-top:8px">${areas().map(a=>`<button class="tab${a===state.area?' on':''}" data-area="${esc(a)}">${esc(a)}</button>`).join('')}</div>${tickerHTML()}
+  <div class="mapwrap" id="mapslot"></div>
+  <div class="legend" style="padding-top:8px"><span class="lgi">${cupSVG('#1D6B4B')}Fixed shop</span><span class="lgi">${cupSVG('#BA7517')}Cart or kiosk</span><span class="lgi live">${cupSVG('#1D6B4B')}Steaming = open now</span><span class="lgi"><i></i>Not verified yet</span></div>`;
+  h+=sel?selCardHTML(sel):`<div class="prev">Tap a coffee cup on the map or a name below.</div>`;
+  h+=`<div class="list"><h2>${sel?'More spots':esc(state.area)+' spots'}</h2>`;
+  if(!rest.length&&!sel)h+='<div style="font-size:13px;color:var(--muted)">No pinned spots here yet.</div>';
+  rest.forEach(s=>{
+    h+=`<button class="item" data-pick="${s.id}">${cupIcon(s)}<span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(s.name)}</span>${s.owner?'<span class="tag-test">test</span>':''}${s.user?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}<br><span style="font-size:12px;color:var(--muted)">${typeLabel(s.type)}${igOf(s)?' &middot; @'+esc(igOf(s)):''}</span>${statusChip(s.id)?' '+statusChip(s.id):''}</span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`});
+  if(unp.length){h+=`<h2 style="margin-top:16px">Needs a pin</h2><div style="font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.4">We found these online but nobody has pinned them yet. If you are there, open one and drop its pin.</div>`;
+    unp.forEach(s=>{h+=`<button class="item" data-pick="${s.id}"><span class="cupi">${cupSVG('#9A8F84')}</span><span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(s.name)}</span><span class="tag-test">found online</span><br><span style="font-size:12px;color:var(--muted)">${esc(s.addr||s.area)}</span></span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`})}
+  h+=`</div>`;
   h+=`<div class="prev2" style="background:var(--green-l);border-color:#97C459"><div style="font-weight:500">Visited somewhere that is not on the map?</div><div class="blurb" style="margin-top:4px">Snap a photo, drop the pin, and let them know they are on LekkeBru.</div><button class="btn" data-addspot="1">Add a cart or shop</button> <button class="btn alt" data-invite="1">Invite friends</button></div>`;
   const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
   if(mine.length)h+=`<div class="prev2" style="background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">${state.admin?'Owner test carts (admin)':'Your owner view'}</div><div class="blurb" style="margin-top:4px">${state.admin?'Fictional carts for testing the owner tools. Only you can see them.':'Open your cart to manage it.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${mine.map(x=>`<button class="btn" data-owner="${x.id}">${esc(x.name)}</button>`).join('')}${state.admin?'':'<button class="btn alt" data-osignout="1">Sign out</button>'}</div></div>`;
   if(claims.length&&!mine.length){const cl=claims[claims.length-1];h+=`<div class="prev2"><div style="font-weight:500">Registration sent</div><div class="blurb" style="margin-top:4px">We have your request for ${esc(cl.spot)}. We will send you an access code once we have checked it.</div><button class="btn alt" data-osignin="1">I have a code</button></div>`}
-  h+=`<div class="list"><h2>${esc(state.area)} spots${L.list.length?', north to south':''}</h2>`;
-  L.list.forEach(s=>{
-    h+=`<button class="item${state.sel===s.id?' sel':''}" data-pick="${s.id}"><span class="num" style="background:${colour(s.type)}">${s.n}</span><span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(s.name)}</span>${s.owner?'<span class="tag-test">test</span>':''}${s.user?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}<br><span style="font-size:12px;color:var(--muted)">${typeLabel(s.type)}${igOf(s)?' &middot; @'+esc(igOf(s)):''}</span>${statusChip(s.id)?' '+statusChip(s.id):''}</span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`});
-  if(L.unp.length){h+=`<h2 style="margin-top:16px">Needs a pin</h2><div style="font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.4">We found these online but nobody has pinned them yet. If you are there, open one and drop its pin.</div>`;
-    L.unp.forEach(s=>{h+=`<button class="item${state.sel===s.id?' sel':''}" data-pick="${s.id}"><span class="num badge-q">?</span><span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(s.name)}</span><span class="tag-test">found online</span><br><span style="font-size:12px;color:var(--muted)">${esc(s.addr||s.area)}</span></span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`})}
-  h+=`</div><div class="foot">${sbOn()?'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.':'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}</div>`;
+  h+=`<div class="foot">${sbOn()?'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.':'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}<div style="margin-top:10px;font-size:11px">Map data &copy; OpenStreetMap contributors</div></div>`;
   return h;
 }
 
@@ -724,7 +784,7 @@ async function ownerLogin(fromLink){
   toast('That code was not recognised');if(fromLink){state.page='osignin';render()}
 }
 function tickerHTML(){
-  const evs=recentEvents(TICKER_MS).slice(0,3);if(!evs.length)return '';
+  const evs=recentEvents(TICKER_MS).slice(0,2);if(!evs.length)return '';
   return `<div style="margin:10px 20px 0;display:flex;flex-direction:column;gap:6px">${evs.map(e=>{const sp=spot(e.spot_id);return `<button class="item" style="margin:0;border-color:#97C459;background:var(--green-l)" data-evpick="${e.spot_id}"><span class="num" style="background:#17A05B;animation:blinkdot 1s ease-in-out infinite">&nbsp;</span><span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(evText(e))}</span><br><span style="font-size:12px;color:var(--muted)">${esc(sp.name)} &middot; ${ago(e.at)}</span></span></button>`}).join('')}</div>`;
 }
 function boughtView(){
@@ -752,14 +812,14 @@ async function postBought(){
   let sharedEv=false;
   if(sbOn()){try{const r=await fetch(sbBase()+'/rest/v1/checkins',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({spot_id:sp.id,name:nm,has_photo:!!g.photo})});if(r.ok){const row=(await r.json())[0];if(row&&row.id){ev.id=row.id;sharedEv=true}}}catch(e){}}
   if(sharedEv)liveShared.unshift(ev);else{liveLocal.push(ev);saveLive()}
-  state.posting=false;state.page=null;state.detail=null;state.area=sp.area;state.sel=sp.id;state.bg=null;window.scrollTo(0,0);render();
+  state.posting=false;state.page=null;state.detail=null;state.bg=null;selectSpot(sp.id);
   toast(sharedEv?'Posted! The pin is flashing green for everyone':'Posted on this phone only. It flashes for everyone once sharing is connected');
-  const c=document.getElementById('pv');if(c)c.scrollIntoView({behavior:'smooth',block:'center'});
 }
 function render(){
   const y=window.scrollY;
   document.getElementById('app').innerHTML=state.page==='bought'?boughtView():state.page==='owners'?ownersView():state.page==='osignin'?signinView():state.page==='add'?addView():state.page==='pin'?pinView():state.page==='notify'?notifyView():state.page==='claim'?claimView():state.detail?detail():home();
   window.scrollTo(0,y);
+  mountMap();
 }
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 function exportAll(){
@@ -788,10 +848,11 @@ function openDetail(id,view,tab){state.detail=id;state.view=view||'customer';sta
 
 document.addEventListener('click',e=>{
   if(e.target.closest('.wm')){const now=Date.now();wmTaps=wmTaps.filter(t=>now-t<4000);wmTaps.push(now);if(wmTaps.length>=5){wmTaps=[];askAdmin()}return}
-  const t=e.target.closest('[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
+  const t=e.target.closest('[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
   if(!t)return;
   const d=t.dataset,id=state.detail;
-  if(d.pin||d.pick){const p=d.pin||d.pick;state.sel=state.sel===p?null:p;render();const c=document.getElementById('pv');if(c)c.scrollIntoView({behavior:'smooth',block:'nearest'})}
+  if(d.pin||d.pick){selectSpot(d.pin||d.pick)}
+  else if(d.selclear!==undefined){state.sel=null;render()}
   else if(d.addspot!==undefined){state.ad=newDraft();if(t.dataset.mine)state.ad.mine=true;state.page='add';window.scrollTo(0,0);render()}
   else if(d.atype){state.ad.type=d.atype;render()}
   else if(d.ckind){state.ad.ckind=d.ckind;render()}
@@ -799,7 +860,7 @@ document.addEventListener('click',e=>{
   else if(d.adddup!==undefined){state.ad.confirmDup=true;state.ad.dup=null;submitAdd()}
   else if(d.submitadd!==undefined)submitAdd();
   else if(d.rmaddphoto!==undefined){state.ad.photo=null;render()}
-  else if(d.seeadded){const sp=spot(d.seeadded);state.page=null;state.justAdded=false;state.detail=null;state.area=sp.area;state.sel=sp.id;render();const c=document.getElementById('pv');if(c)c.scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(d.seeadded){state.page=null;state.justAdded=false;state.detail=null;selectSpot(d.seeadded)}
   else if(d.notify){state.pid=d.notify;state.justAdded=false;state.page='notify';window.scrollTo(0,0);render()}
   else if(d.nkind){cts[state.pid]=cts[state.pid]||{kind:d.nkind,val:''};cts[state.pid].kind=d.nkind;saveCts();render()}
   else if(d.nsave!==undefined){saveCts();render();toast('Contact saved')}
@@ -807,7 +868,7 @@ document.addEventListener('click',e=>{
   else if(d.share){const sp=spot(d.share),msg=notifyMsg(sp);if(navigator.share){navigator.share({title:'LekkeBru',text:msg}).catch(()=>{})}else copyText(msg,()=>toast('Message copied'))}
   else if(d.pinit){state.pid=d.pinit;state.pn={lat:null,lng:null,locText:''};state.page='pin';window.scrollTo(0,0);render()}
   else if(d.pingps!==undefined)useGPS('pn');
-  else if(d.savepin!==undefined){const sp=spot(state.pid),p=state.pn;if(p.lat==null){toast('Set the location first');return}sp.lat=p.lat;sp.lng=p.lng;pins[sp.id]={lat:p.lat,lng:p.lng};savePins();state.page=null;state.detail=null;state.area=sp.area;state.sel=sp.id;window.scrollTo(0,0);render();toast('Pinned. Thanks!')}
+  else if(d.savepin!==undefined){const sp=spot(state.pid),p=state.pn;if(p.lat==null){toast('Set the location first');return}sp.lat=p.lat;sp.lng=p.lng;pins[sp.id]={lat:p.lat,lng:p.lng};savePins();state.page=null;state.detail=null;selectSpot(sp.id);toast('Pinned. Thanks!')}
   else if(d.lock!==undefined){state.admin=false;try{localStorage.removeItem(AKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!canOwner(state.sel))state.sel=null;render();toast('Admin locked')}
   else if(d.savehandle){const v=String(state.hf||'').trim().replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');if(!v){toast('Type a handle first');return}hnd[d.savehandle]=hnd[d.savehandle]||{};hnd[d.savehandle].ig=v;saveHnd();state.hf='';render();toast('Handle saved');shareHandle(d.savehandle,v).then(ok=>{if(ok){hnd[d.savehandle].sent=true;saveHnd();render()}})}
   else if(d.tagshare){const sp=spot(d.tagshare),tg=state.tags.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6),ig=igOf(sp);shareText((tg.length?'I tagged '+tg.join(', ')+' at ':'Look what I found: ')+sp.name+(ig?' (@'+ig+')':'')+' on LekkeBru, a new app for finding great coffee around Strand, Gordon\'s Bay and Somerset West. See it here: '+spotLink(sp))}
@@ -824,7 +885,7 @@ document.addEventListener('click',e=>{
   else if(d.bought){let nm='';try{nm=localStorage.getItem('lekkebru:name')||''}catch(e){}state.bg={pid:d.bought,name:nm,photo:null,tags:''};state.page='bought';window.scrollTo(0,0);render()}
   else if(d.bnrm!==undefined){state.bg.photo=null;render()}
   else if(d.bnpost!==undefined){postBought()}
-  else if(d.evpick){const sp=spot(d.evpick);if(!sp)return;state.page=null;state.detail=null;state.area=sp.area;state.sel=sp.id;render();const c=document.getElementById('pv');if(c)c.scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(d.evpick){const sp=spot(d.evpick);if(!sp)return;state.page=null;state.detail=null;selectSpot(d.evpick)}
   else if(d.sendcontrib){sendContrib(d.sendcontrib==='all'?null:d.sendcontrib)}
   else if(d.owners!==undefined){state.page='owners';window.scrollTo(0,0);render()}
   else if(d.oreg!==undefined){state.rg={step:1,q:'',pid:null,name:'',role:'Owner',contact:''};state.page='claim';window.scrollTo(0,0);render()}

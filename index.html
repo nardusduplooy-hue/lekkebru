@@ -344,7 +344,7 @@ function lastEvent(id,w){return recentEvents(w).find(e=>e.spot_id===id)||null}
 function isLive(id){return !!lastEvent(id,FLASH_MS)}
 function evText(e){return e.name+' just '+(e.has_photo?'posted a photo':'bought a coffee')}
 // ===== Shared community storage (Supabase). Leave url/key empty to run in local-only mode. =====
-const SB={url:'',key:''};
+const SB={url:'https://xmystfphaeqcbvzwyckf.supabase.co',key:'sb_publishable_IOldJb4bmIQnj8-PAzwEzw_9viotFcX'};
 const sbOn=()=>!!(SB.url&&SB.key);
 const sbBase=()=>SB.url.replace(/\/+$/,'');
 function sbH(extra){const h={apikey:SB.key};if(/^eyJ/.test(SB.key))h.Authorization='Bearer '+SB.key;return Object.assign(h,extra||{})}

@@ -144,6 +144,16 @@ select.in{appearance:auto}
 .lgi svg{width:16px;height:18px}
 .lgi i{display:inline-block;width:14px;height:10px;border:1.5px dashed #1A1410;border-radius:50%}
 .selx{float:right;background:none;border:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;padding:0 4px}
+.searchwrap{margin:10px 20px 0;position:relative}
+.sbox{display:flex;align-items:center;gap:8px;background:var(--card);border:0.5px solid var(--border);border-radius:12px;padding:0 6px 0 12px}
+.sbox svg{flex:0 0 18px;color:var(--muted)}
+.sbox input{border:none;background:transparent;flex:1;min-width:0;padding:12px 0;font-size:15px;outline:none;color:var(--text);font-family:inherit}
+.sbox .sx{background:none;border:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;padding:6px 10px;display:none}
+.sres{position:absolute;left:0;right:0;top:100%;z-index:1200;background:var(--card);border:0.5px solid var(--border);border-radius:12px;margin-top:6px;max-height:55vh;overflow:auto;box-shadow:0 10px 28px rgba(0,0,0,.16)}
+.sres:empty{display:none}
+.sh{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:10px 14px 4px}
+.sr{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:11px 14px;border:none;border-top:0.5px solid var(--border);background:none;text-align:left;font-size:14px;cursor:pointer;color:var(--text);font-family:inherit}
+.sr small{color:var(--muted);font-size:12px;white-space:nowrap}
 .file.alt{background:var(--card);color:var(--text);border:0.5px solid var(--border)}
 .badge-q{background:#9A8F84}
 .chipx{display:inline-block;font-size:11px;border:1px dashed var(--amber);color:#633806;border-radius:6px;padding:2px 7px;margin-right:6px}
@@ -228,7 +238,7 @@ const OKEY='lekkebru:owned';
 const REG_WHATSAPP='',REG_EMAIL='';
 function canOwner(id){return state.admin||state.owned.indexOf(id)>-1}
 function vis(){return SPOTS.filter(x=>!x.owner||canOwner(x.id))}
-function saveSpots(){try{localStorage.setItem(SKEY,JSON.stringify(SPOTS.filter(x=>x.user)));return true}catch(e){return false}}
+function saveSpots(){try{localStorage.setItem(SKEY,JSON.stringify(SPOTS.filter(x=>x.user&&!x.shared)));return true}catch(e){return false}}
 function saveCts(){try{localStorage.setItem(CKEY,JSON.stringify(cts))}catch(e){}}
 function saveClaims(){try{localStorage.setItem(LKEY,JSON.stringify(claims))}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){return false}}
@@ -261,9 +271,80 @@ function galleryItems(s){
 function coverSrc(s){const it=galleryItems(s);return it.length?it[0].src:null}
 function igOf(s){const h=hnd[s.id]||{};return String(s.ig||sharedHnd[s.id]||h.ig||'').replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'')}
 function img(s,cls){const src=coverSrc(s);if(!src)return `<div class="${cls} ph">${logo()}</div>`;return `<img class="${cls}" src="${src}" alt="" style="object-position:${s.owner?'38% 35%':'center'}" onerror="this.style.visibility='hidden'"/>`}
-let state={area:'Strand',sel:null,detail:null,view:'customer',dtab:'about',draft:{},mainIdx:0,page:null,pid:null,ad:null,cl:null,pn:null,justAdded:false,claimDone:false,tags:'',hf:'',jp:null,jptags:'',oc:'',rg:null,owned:(()=>{try{const a=JSON.parse(localStorage.getItem('lekkebru:owned')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})(),admin:(()=>{try{return localStorage.getItem('lekkebru:admin')==='1'}catch(e){return false}})()};
+let state={area:'Strand',sel:null,detail:null,view:'customer',dtab:'about',draft:{},mainIdx:0,page:null,pid:null,ad:null,cl:null,pn:null,justAdded:false,claimDone:false,tags:'',hf:'',jp:null,jptags:'',oc:'',q:'',qOpen:false,geoView:null,geoFitted:false,geoBusy:false,rg:null,owned:(()=>{try{const a=JSON.parse(localStorage.getItem('lekkebru:owned')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})(),admin:(()=>{try{return localStorage.getItem('lekkebru:admin')==='1'}catch(e){return false}})()};
 function initDraft(id){const s=spot(id);const sp=s&&s.owner?vend(id).special:null;state.draft={stitle:sp?sp.title:'',sdesc:sp?sp.desc:'',sprice:sp?sp.price:'',suntil:sp?sp.until:'',iname:'',iprice:''}}
 
+// ===== Where you are: open on the nearest area =====
+function titleCase(t){return String(t||'').trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase())}
+function normArea(t){const x=titleCase(t).slice(0,40);if(!x)return '';const ex=areas().find(a=>a.toLowerCase()===x.toLowerCase());return ex||x}
+function areaDistance(area,lat,lng){let m=Infinity;vis().forEach(x=>{if(x.area===area&&x.lat!=null){const d=dist(lat,lng,x.lat,x.lng)/1000;if(d<m)m=d}});return m}
+function nearestArea(lat,lng){let best=null;areas().forEach(a=>{const d=areaDistance(a,lat,lng);if(isFinite(d)&&(!best||d<best.km))best={area:a,km:d}});return best}
+function kmText(sp){if(!state.me||sp.lat==null)return '';const d=dist(state.me.lat,state.me.lng,sp.lat,sp.lng)/1000;return d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km'}
+function suggestArea(a){if(a.areaTouched||a.lat==null)return;const n=nearestArea(a.lat,a.lng);a.area=(n&&n.km<=15)?n.area:''}
+function applyNear(fromUser){
+  if(!state.me)return;
+  const n=nearestArea(state.me.lat,state.me.lng);
+  if(n&&n.km<=30){
+    state.far=null;
+    if((fromUser||!state.areaChosen)&&state.area!==n.area){state.area=n.area;state.sel=null;lastFit=null}
+  }else{
+    const nf=n?{area:n.area,km:Math.round(n.km)}:{area:null,km:null};
+    if(!state.far||state.far.area!==nf.area)state.farFitted=false;
+    state.far=nf;
+  }
+}
+function locate(fromUser){
+  if(!navigator.geolocation){if(fromUser)toast('Location is not available on this device');return}
+  if(fromUser)toast('Finding you...');
+  navigator.geolocation.getCurrentPosition(p=>{state.me={lat:p.coords.latitude,lng:p.coords.longitude};state.locAsk=false;applyNear(fromUser);render()},()=>{if(fromUser)toast('Could not get your location. Check that location is allowed for this site.')},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+}
+function initLocation(){
+  let no=0;try{no=+localStorage.getItem('lekkebru:locno')||0}catch(e){}
+  const askable=()=>{if(Date.now()-no>7*86400000){state.locAsk=true;render()}};
+  if(navigator.permissions&&navigator.permissions.query){
+    navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate(false);else if(r.state==='prompt')askable()}).catch(askable);
+  }else askable();
+}
+function fold(t){return String(t||'').toLowerCase().replace(/[\u2019']/g,'')}
+function searchBox(){return `<div class="searchwrap"><div class="sbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input data-sq="1" value="${esc(state.q)}" placeholder="Search a town, city or coffee spot" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search"/><button class="sx" id="sqx" data-sqclear="1" aria-label="Clear search" style="display:${state.q?'block':'none'}">&times;</button></div><div class="sres" id="sres">${state.qOpen?searchResults(state.q):''}</div></div>`}
+function searchResults(q){
+  const raw=String(q||'').trim(),f=fold(raw);
+  let towns=areas().map(a=>({a,n:vis().filter(x=>x.area===a).length,d:state.me?areaDistance(a,state.me.lat,state.me.lng):Infinity})).filter(t=>t.n>0);
+  if(f)towns=towns.filter(t=>fold(t.a).indexOf(f)>-1);
+  towns.sort((x,y)=>state.me?(x.d===y.d?0:x.d-y.d):x.a.localeCompare(y.a));
+  const spots=f.length>=2?vis().filter(x=>fold(x.name).indexOf(f)>-1||fold(igOf(x)).indexOf(f.replace(/^@/,''))>-1).slice(0,6):[];
+  let h='';
+  if(towns.length)h+=`<div class="sh">${f?'Towns and cities':'All towns and cities'}</div>`+towns.map(t=>`<button class="sr" data-sarea="${esc(t.a)}"><span>${esc(t.a)}</span><small>${t.n} spot${t.n>1?'s':''}${isFinite(t.d)?' &middot; '+(t.d<1?'under 1 km':Math.round(t.d)+' km')+' away':''}</small></button>`).join('');
+  if(spots.length)h+=`<div class="sh">Coffee spots</div>`+spots.map(x=>`<button class="sr" data-spick="${x.id}"><span>${esc(x.name)}</span><small>${esc(x.area)}${state.me&&x.lat!=null?' &middot; '+kmText(x):''}</small></button>`).join('');
+  if(!towns.length&&!spots.length&&f.length>=2){
+    h+=`<div style="padding:12px 14px;font-size:13px;color:var(--muted);line-height:1.45">${state.geoBusy?'Searching the map...':`Nothing on LekkeBru matches &ldquo;${esc(raw)}&rdquo; yet.`}</div>`;
+    if(!state.geoBusy)h+=`<button class="sr" data-sgeo="1" style="color:var(--green);font-weight:500"><span>Look for &ldquo;${esc(raw)}&rdquo; on the map</span></button><button class="sr" data-sadd="1"><span>Add the first spot in &ldquo;${esc(titleCase(raw))}&rdquo;</span></button>`;
+  }
+  return h;
+}
+function closeSearch(){state.qOpen=false;const el=document.getElementById('sres');if(el)el.innerHTML=''}
+function clearSearch(){state.q='';state.qOpen=false}
+function goArea(a){clearSearch();state.geoView=null;state.area=a;state.areaChosen=true;state.sel=null;lastFit=null;try{localStorage.setItem('lekkebru:area',a)}catch(e){}state.scrollTop=true;render()}
+async function geocodeTown(raw){
+  if(state.geoBusy)return;
+  state.geoBusy=true;const el=document.getElementById('sres');if(el)el.innerHTML=searchResults(state.q);
+  let hit=null;
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=za&addressdetails=1&q='+encodeURIComponent(raw),{headers:{'Accept-Language':'en'}});
+    if(r.ok){const rows=await r.json();if(rows&&rows[0]){const a=rows[0].address||{};hit={lat:+rows[0].lat,lng:+rows[0].lon,name:a.city||a.town||a.village||a.suburb||a.hamlet||a.municipality||rows[0].name||titleCase(raw)}}}
+  }catch(e){}
+  state.geoBusy=false;
+  if(!hit||!isFinite(hit.lat)){toast(r0(raw));const e2=document.getElementById('sres');if(e2)e2.innerHTML=searchResults(state.q);return}
+  const ex=areas().find(a=>fold(a)===fold(hit.name)&&vis().some(x=>x.area===a));
+  if(ex){goArea(ex);return}
+  clearSearch();state.geoView={lat:hit.lat,lng:hit.lng,name:hit.name};state.geoFitted=false;state.sel=null;state.scrollTop=true;render();
+}
+function r0(raw){return 'Could not find \u201c'+raw+'\u201d in South Africa'}
+function geoCard(){return state.geoView?`<div class="prev2" style="margin-top:10px;background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">${esc(state.geoView.name)}: no LekkeBru spots yet</div><div class="blurb" style="margin-top:4px">Know a lekker coffee spot here? Be the first to add it. Stand at the spot and use your location when you add it.</div><button class="btn" data-addspot="1" data-geo="1">Add a cart or shop in ${esc(state.geoView.name)}</button> <button class="btn alt" data-geoback="1">Back</button></div>`:''}
+function pinSVG(){return '<svg width="12" height="14" viewBox="0 0 24 28" style="vertical-align:-2px;margin-right:4px" aria-hidden="true"><path d="M12 1C6.5 1 2.5 5 2.5 10.2c0 6.6 9.5 16.3 9.5 16.3s9.5-9.7 9.5-16.3C21.5 5 17.5 1 12 1z" fill="currentColor"/><circle cx="12" cy="10" r="3.6" fill="#fff"/></svg>'}
+function tabAreas(){let ar=areas();if(state.me){ar=ar.slice().sort((a,b)=>{const x=areaDistance(a,state.me.lat,state.me.lng),y=areaDistance(b,state.me.lat,state.me.lng);return x===y?0:x-y})}return ar}
+function locBanner(){return (state.locAsk&&!state.me)?`<div class="prev2" style="margin-top:10px;background:var(--green-l);border-color:#97C459"><div style="font-weight:500">See the coffee near you?</div><div class="blurb" style="margin-top:4px">Allow your location and LekkeBru opens on the area you are in.</div><button class="btn" data-locate="1">Use my location</button> <button class="btn alt" data-locno="1">Not now</button></div>`:''}
+function farCard(){return (state.far&&state.me&&!state.geoView)?`<div class="prev2" style="margin-top:10px;background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">No LekkeBru spots near you yet</div><div class="blurb" style="margin-top:4px">${state.far.area?'The nearest area is '+esc(state.far.area)+', about '+state.far.km+' km away. ':''}Know a lekker coffee spot where you are? Be the first to add it.</div><button class="btn" data-addspot="1" data-here="1">Add a cart or shop here</button>${state.far.area?` <button class="btn alt" data-areago="${esc(state.far.area)}">Look at ${esc(state.far.area)}</button>`:''}</div>`:''}
 const TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 let lmap=null,mapEl=null,markerLayer=null,lastFit=null,mapBusy=false;
 function partition(area){const all=vis().filter(x=>x.area===area);return {list:all.filter(x=>x.lat!=null),unp:all.filter(x=>x.lat==null)}}
@@ -273,7 +354,7 @@ function cupSVG(col){
 function isOpenish(id){return status(id)==='open'||isLive(id)}
 function cupIcon(sp){return `<span class="cupi${isOpenish(sp.id)?' live':''}">${cupSVG(colour(sp.type))}</span>`}
 function orderRest(list){
-  const live=list.filter(x=>isOpenish(x.id)).sort((a,b)=>b.lat-a.lat),other=list.filter(x=>!isOpenish(x.id)).sort((a,b)=>(b.lat==null?-99:b.lat)-(a.lat==null?-99:a.lat));
+  const byDist=(a,b)=>state.me?dist(state.me.lat,state.me.lng,a.lat,a.lng)-dist(state.me.lat,state.me.lng,b.lat,b.lng):b.lat-a.lat;const live=list.filter(x=>isOpenish(x.id)).sort(byDist),other=list.filter(x=>!isOpenish(x.id)).sort((a,b)=>(a.lat==null||b.lat==null)?((b.lat==null?-99:b.lat)-(a.lat==null?-99:a.lat)):byDist(a,b));
   return live.concat(other);
 }
 function ensureMap(){
@@ -305,6 +386,7 @@ function updateMarkers(){
     if(sel)m.bindTooltip(sp.name,{permanent:true,direction:'top',offset:[0,-38],className:'cuptip'});
     m.addTo(markerLayer);
   });
+  if(state.me)L.circleMarker([state.me.lat,state.me.lng],{radius:8,color:'#fff',weight:3,fillColor:'#2F80ED',fillOpacity:1,interactive:false}).addTo(markerLayer);
 }
 function mountMap(){
   const slot=document.getElementById('mapslot');if(!slot)return;
@@ -320,6 +402,8 @@ function mountMap(){
     lastFit=state.area;
     {const z=lmap.getZoom();mapEl.classList.toggle('zs',z<15);mapEl.classList.toggle('zm',z>=15&&z<16.5)}
   }
+  if(state.geoView&&!state.geoFitted){lmap.setView([state.geoView.lat,state.geoView.lng],13,{animate:false});state.geoFitted=true}
+  else if(state.far&&state.me&&!state.farFitted&&!state.geoView){lmap.setView([state.me.lat,state.me.lng],14,{animate:false});state.farFitted=true}
   if(state.mapFocus){
     const sp=spot(state.mapFocus);
     if(sp&&sp.lat!=null)lmap.setView([sp.lat,sp.lng],Math.max(lmap.getZoom(),16),{animate:true});
@@ -329,6 +413,7 @@ function mountMap(){
 }
 function selectSpot(id){
   const sp=spot(id);if(!sp)return;
+  state.geoView=null;clearSearch();
   state.area=sp.area;state.sel=id;state.mapFocus=id;state.scrollTop=true;render();
 }
 function specialLine(v){const sp=v&&v.special;return sp?`${esc(sp.title)}${sp.price?' · '+esc(sp.price):''}${sp.until?' · until '+esc(sp.until):''}`:''}
@@ -353,7 +438,7 @@ try{reported=JSON.parse(localStorage.getItem('lekkebru:reported')||'[]')}catch(e
 try{mine=JSON.parse(localStorage.getItem('lekkebru:mine')||'[]')}catch(e){mine=[]}
 function saveMine(){try{localStorage.setItem('lekkebru:mine',JSON.stringify(mine.slice(-300)))}catch(e){}}
 function saveReported(){try{localStorage.setItem('lekkebru:reported',JSON.stringify(reported.slice(-300)))}catch(e){}}
-function softRender(){const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(mapBusy)return;render()}
+function softRender(tries){tries=tries||0;const a=document.activeElement;if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||mapBusy){if(tries<25)setTimeout(()=>softRender(tries+1),600);return}render()}
 async function loadShared(){
   if(!sbOn()||sbBusy)return;sbBusy=true;
   try{
@@ -362,10 +447,11 @@ async function loadShared(){
     if(!r.ok)r=await fetch(q1.replace('tags,author,','tags,'),{headers:sbH()});
     if(r.ok){const rows=await r.json(),m={};rows.forEach(x=>{if(reported.indexOf(x.id)>-1)return;(m[x.spot_id]=m[x.spot_id]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-photos/'+x.path,tags:x.tags||[],author:x.author||'',at:x.created_at})});shared=m}
     try{const rc=await fetch(sbBase()+'/rest/v1/checkins?select=id,spot_id,name,has_photo,created_at&created_at=gte.'+encodeURIComponent(new Date(Date.now()-TICKER_MS).toISOString())+'&order=created_at.desc&limit=100',{headers:sbH()});if(rc.ok){const rows=await rc.json();liveShared=rows.map(x=>({id:x.id,spot_id:x.spot_id,name:x.name,has_photo:!!x.has_photo,at:Date.parse(x.created_at)}))}}catch(e){}
+    try{const rs=await fetch(sbBase()+'/rest/v1/spots?select=id,name,type,area,lat,lng,ig,note,created_at&hidden=eq.false&order=created_at.asc&limit=2000',{headers:sbH()});if(rs.ok){state.spotsOk=true;syncSharedSpots(await rs.json())}}catch(e){}
     const r2=await fetch(sbBase()+'/rest/v1/handles?select=spot_id,ig',{headers:sbH()});
     if(r2.ok){const rows=await r2.json(),m={};rows.forEach(x=>{m[x.spot_id]=x.ig});sharedHnd=m}
   }catch(e){}
-  sbBusy=false;softRender();
+  sbBusy=false;afterLoad();softRender();
 }
 async function uploadShared(id,dataUrl,tags,author){
   try{
@@ -388,6 +474,25 @@ async function shareHandle(id,ig){
   try{const r=await fetch(sbBase()+'/rest/v1/handles?on_conflict=spot_id',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'}),body:JSON.stringify({spot_id:id,ig})});if(r.ok){if(!sharedHnd[id])sharedHnd[id]=ig;return true}}catch(e){}
   return false;
 }
+async function shareSpot(sp){
+  if(!sbOn())return null;
+  try{const r=await fetch(sbBase()+'/rest/v1/spots',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({name:sp.name,type:sp.type,area:sp.area,lat:sp.lat,lng:sp.lng,ig:sp.ig||null,note:sp.note||null})});if(!r.ok)return null;const row=(await r.json())[0];return row&&row.id?row.id:null}catch(e){return null}
+}
+function syncSharedSpots(rows){
+  for(let i=SPOTS.length-1;i>=0;i--)if(SPOTS[i].shared)SPOTS.splice(i,1);
+  rows.forEach(r=>{const lat=+r.lat,lng=+r.lng;if(!isFinite(lat)||!isFinite(lng))return;SPOTS.push({id:'db-'+r.id,name:String(r.name||'').slice(0,60),type:r.type==='mobile'?'mobile':'fixed',area:String(r.area||'').slice(0,40),lat,lng,ig:r.ig||'',note:r.note||'',user:true,shared:true})});
+  let dropped=false;
+  for(let i=SPOTS.length-1;i>=0;i--){const x=SPOTS[i];if(!x.user||x.shared||x.lat==null)continue;if(SPOTS.some(y=>y.shared&&y.name.toLowerCase()===x.name.toLowerCase()&&dist(x.lat,x.lng,y.lat,y.lng)<150)){SPOTS.splice(i,1);dropped=true}}
+  if(dropped)saveSpots();
+}
+function afterLoad(){
+  if(!state.firstLoaded){
+    state.firstLoaded=true;
+    if(state.me)applyNear(false);
+    else if(!state.areaChosen&&!state.detail){try{const sv=localStorage.getItem('lekkebru:area');if(sv&&areas().indexOf(sv)>-1&&state.area!==sv){state.area=sv;lastFit=null}}catch(e){}}
+  }
+  if(state.pendingSpot){const sp=spot(state.pendingSpot);state.pendingSpot=null;if(sp){state.area=sp.area;lastFit=null;openDetail(sp.id,'customer','about')}}
+}
 async function reportPhoto(pid){
   reported.push(pid);saveReported();
   Object.keys(shared).forEach(k=>{shared[k]=shared[k].filter(q=>q.id!==pid)});
@@ -396,8 +501,19 @@ async function reportPhoto(pid){
 }
 let syncing=false;
 async function syncLocal(){
-  if(!sbOn()||syncing)return;syncing=true;let n=0,h=0;
+  if(!sbOn()||syncing)return;syncing=true;let n=0,h=0,mv=0;
   try{
+    for(const sp of SPOTS.filter(x=>x.user&&!x.shared&&!x.imported&&x.lat!=null)){
+      const did=await shareSpot(sp);if(!did)continue;
+      const nid='db-'+did,old=sp.id;
+      if(vph[old]){vph[nid]=(vph[nid]||[]).concat(vph[old]);delete vph[old]}
+      if(hnd[old]){hnd[nid]=hnd[old];delete hnd[old]}
+      if(cts[old]){cts[nid]=cts[old];delete cts[old]}
+      if(sp.photo){vph[nid]=vph[nid]||[];vph[nid].push({src:sp.photo,tags:[],at:Date.now()})}
+      const k=SPOTS.indexOf(sp);if(k>-1)SPOTS.splice(k,1);
+      mv++;
+    }
+    if(mv){saveSpots();saveVph();saveHnd();saveCts()}
     for(const id of Object.keys(vph)){
       if(String(id).indexOf('u-')===0)continue;
       const keep=[];
@@ -409,11 +525,12 @@ async function syncLocal(){
     saveHnd();
   }catch(e){}
   syncing=false;
-  if(n||h){render();toast((n?n+' saved photo'+(n>1?'s':'')+' shared with everyone':'')+(n&&h?' and ':'')+(h?h+' handle'+(h>1?'s':'')+' shared':''))}
+  if(mv)setTimeout(loadShared,400);
+  if(n||h||mv){render();toast([mv?mv+' spot'+(mv>1?'s':''):'',n?n+' photo'+(n>1?'s':''):'',h?h+' handle'+(h>1?'s':''):''].filter(Boolean).join(', ')+' shared with everyone')}
 }
 function dataUrlToFile(u,name){const parts=String(u).split(',');const mime=(parts[0].match(/:(.*?);/)||[])[1]||'image/jpeg';const bin=atob(parts[1]||'');const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new File([arr],name,{type:mime})}
 function sendContrib(onlyId){
-  const ids=onlyId?[onlyId]:[...new Set(Object.keys(vph).filter(id=>vph[id]&&vph[id].length).concat(Object.keys(hnd)).concat(SPOTS.filter(x=>x.user).map(x=>x.id)))];
+  const ids=onlyId?[onlyId]:[...new Set(Object.keys(vph).filter(id=>vph[id]&&vph[id].length).concat(Object.keys(hnd)).concat(SPOTS.filter(x=>x.user&&!x.shared).map(x=>x.id)))];
   const lines=['LekkeBru contributions from a visitor:'],files=[];
   ids.forEach(id=>{const sp=spot(id);if(!sp)return;const hh=hnd[id]||{},arr=vph[id]||[];
     if(!arr.length&&!hh.ig&&!sp.user)return;
@@ -438,7 +555,7 @@ function selCardHTML(sel){
   const v=sel.owner?vend(sel.id):null,ig=igOf(sel);
   const about=sel.owner?(v.about?esc(v.about):''):(sel.src==='web'?'Found online and not verified yet. Help out: pin it, add a photo and rate it.':(sel.user?'Added by a visitor. The owner has not claimed it yet.':'The owner has not added details yet.'));
   const ev=lastEvent(sel.id,TICKER_MS);
-  return `<div class="prev2" id="pv"><button class="selx" data-selclear="1" aria-label="Close">&times;</button><div style="display:flex;gap:12px;align-items:center">${img(sel,'thumb')}<div style="flex:1;min-width:0"><div class="pv-name">${esc(sel.name)}</div><div class="pv-sub"><span class="chip ${sel.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(sel.type)}</span>${statusChip(sel.id)}${sel.lat==null?'<span class="chipx">needs a pin</span>':''}</div>${ig?`<div class="pv-sub">@${esc(ig)}</div>`:''}</div></div>
+  return `<div class="prev2" id="pv"><button class="selx" data-selclear="1" aria-label="Close">&times;</button><div style="display:flex;gap:12px;align-items:center">${img(sel,'thumb')}<div style="flex:1;min-width:0"><div class="pv-name">${esc(sel.name)}</div><div class="pv-sub"><span class="chip ${sel.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(sel.type)}</span>${statusChip(sel.id)}${sel.lat==null?'<span class="chipx">needs a pin</span>':''}</div>${ig?`<div class="pv-sub">@${esc(ig)}</div>`:''}${state.me&&sel.lat!=null?`<div class="pv-sub">${kmText(sel)} away</div>`:''}</div></div>
     ${ev?`<div class="spec-strip" style="background:var(--green-l);color:var(--green-d)"><b>${esc(evText(ev))}</b> &middot; ${ago(ev.at)}</div>`:''}${v&&v.special?`<div class="spec-strip"><b>Today</b> ${specialLine(v)}</div>`:''}${about?`<div class="blurb">${about}</div>`:''}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-open="${sel.id}">See details</button><button class="btn alt" data-rate="${sel.id}">Ratings</button>${sel.lat==null?`<button class="btn alt" data-pinit="${sel.id}">Pin it</button>`:''}</div>
     <button class="btn full" style="background:var(--green);margin-top:10px" data-bought="${sel.id}">I just bought a coffee</button>
@@ -453,14 +570,15 @@ function home(){
   const unp=P.unp.filter(s=>!sel||s.id!==sel.id);
   let h=`<div class="top"><div class="wm">${logo()}Lekke<em>Bru</em></div><div style="display:flex;align-items:center"><span style="font-size:12px;color:var(--muted)">${state.admin?'Admin &middot; ':''}${vis().length} spots</span><button class="pill" data-owners="1">Owners</button></div></div>
   <div class="hero" style="padding:12px 20px 0"><h1 style="font-size:21px">Where's the lekker coffee, <em>bru?</em></h1></div>
-  <div class="tabs" style="padding-top:8px">${areas().map(a=>`<button class="tab${a===state.area?' on':''}" data-area="${esc(a)}">${esc(a)}</button>`).join('')}</div>${tickerHTML()}
+  ${searchBox()}
+  ${locBanner()}<div class="tabs" style="padding-top:8px"><button class="tab" data-locate="1">${pinSVG()}Near me</button>${tabAreas().map(a=>`<button class="tab${a===state.area?' on':''}" data-area="${esc(a)}">${esc(a)}</button>`).join('')}</div>${geoCard()}${farCard()}${tickerHTML()}
   <div class="mapwrap" id="mapslot"></div>
   <div class="legend" style="padding-top:8px"><span class="lgi">${cupSVG('#1D6B4B')}Fixed shop</span><span class="lgi">${cupSVG('#BA7517')}Cart or kiosk</span><span class="lgi live">${cupSVG('#1D6B4B')}Steaming = open now</span><span class="lgi"><i></i>Not verified yet</span></div>`;
   h+=sel?selCardHTML(sel):`<div class="prev">Tap a coffee cup on the map or a name below.</div>`;
   h+=`<div class="list"><h2>${sel?'More spots':esc(state.area)+' spots'}</h2>`;
   if(!rest.length&&!sel)h+='<div style="font-size:13px;color:var(--muted)">No pinned spots here yet.</div>';
   rest.forEach(s=>{
-    h+=`<button class="item" data-pick="${s.id}">${cupIcon(s)}<span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(s.name)}</span>${s.owner?'<span class="tag-test">test</span>':''}${s.user?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}<br><span style="font-size:12px;color:var(--muted)">${typeLabel(s.type)}${igOf(s)?' &middot; @'+esc(igOf(s)):''}</span>${statusChip(s.id)?' '+statusChip(s.id):''}</span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`});
+    h+=`<button class="item" data-pick="${s.id}">${cupIcon(s)}<span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(s.name)}</span>${s.owner?'<span class="tag-test">test</span>':''}${s.user?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}<br><span style="font-size:12px;color:var(--muted)">${typeLabel(s.type)}${state.me&&s.lat!=null?' &middot; '+kmText(s):''}${igOf(s)?' &middot; @'+esc(igOf(s)):''}</span>${statusChip(s.id)?' '+statusChip(s.id):''}</span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`});
   if(unp.length){h+=`<h2 style="margin-top:16px">Needs a pin</h2><div style="font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.4">We found these online but nobody has pinned them yet. If you are there, open one and drop its pin.</div>`;
     unp.forEach(s=>{h+=`<button class="item" data-pick="${s.id}"><span class="cupi">${cupSVG('#9A8F84')}</span><span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(s.name)}</span><span class="tag-test">found online</span><br><span style="font-size:12px;color:var(--muted)">${esc(s.addr||s.area)}</span></span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`})}
   h+=`</div>`;
@@ -468,7 +586,7 @@ function home(){
   const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
   if(mine.length)h+=`<div class="prev2" style="background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">${state.admin?'Owner test carts (admin)':'Your owner view'}</div><div class="blurb" style="margin-top:4px">${state.admin?'Fictional carts for testing the owner tools. Only you can see them.':'Open your cart to manage it.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${mine.map(x=>`<button class="btn" data-owner="${x.id}">${esc(x.name)}</button>`).join('')}${state.admin?'':'<button class="btn alt" data-osignout="1">Sign out</button>'}</div></div>`;
   if(claims.length&&!mine.length){const cl=claims[claims.length-1];h+=`<div class="prev2"><div style="font-weight:500">Registration sent</div><div class="blurb" style="margin-top:4px">We have your request for ${esc(cl.spot)}. We will send you an access code once we have checked it.</div><button class="btn alt" data-osignin="1">I have a code</button></div>`}
-  h+=`<div class="foot">${sbOn()?'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.':'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}<div style="margin-top:10px;font-size:11px">Map data &copy; OpenStreetMap contributors</div></div>`;
+  h+=`<div class="foot">${sbOn()?(state.spotsOk?'Photos, Instagram handles and new spots you add are shared with everyone. Ratings and pins are saved on this phone only for now.':'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.'):'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}<div style="margin-top:10px;font-size:11px">Map data &copy; OpenStreetMap contributors</div></div>`;
   return h;
 }
 
@@ -595,12 +713,12 @@ function detail(){
 function dist(la1,lo1,la2,lo2){const R=6371000,t=x=>x*Math.PI/180,a=Math.sin(t(la2-la1)/2)**2+Math.cos(t(la1))*Math.cos(t(la2))*Math.sin(t(lo2-lo1)/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
 function nearby(lat,lng,name){const n=name.trim().toLowerCase();return vis().filter(x=>(x.lat!=null&&dist(x.lat,x.lng,lat,lng)<60)||x.name.toLowerCase()===n).map(x=>x.name)}
 function parseLoc(str){const m=String(str).match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})/);if(!m)return null;const la=+m[1],lo=+m[2];if(la<-35.5||la>-22||lo<16||lo>33.5){toast('That does not look like a South African location');return null}return [la,lo]}
-function spotLink(s){const base=location.origin+location.pathname;if(s.lat==null)return base;return base+'#s='+[s.name.replace(/~/g,'-'),s.type==='mobile'?'m':'f',s.area.replace(/~/g,'-'),s.lat.toFixed(5),s.lng.toFixed(5)].map(encodeURIComponent).join('~')}
+function spotLink(s){const base=location.origin+location.pathname;if(String(s.id).indexOf('db-')===0)return base+'#spot='+encodeURIComponent(s.id);if(s.lat==null)return base;return base+'#s='+[s.name.replace(/~/g,'-'),s.type==='mobile'?'m':'f',s.area.replace(/~/g,'-'),s.lat.toFixed(5),s.lng.toFixed(5)].map(encodeURIComponent).join('~')}
 function notifyMsg(s){const ig=igOf(s);return `Hi${ig?' @'+ig:''}! I just added "${s.name}" to LekkeBru, a new app for finding great coffee around Strand, Gordon's Bay and Somerset West. You are on the map. Claim your listing for free to post your hours, today's specials and your menu: ${spotLink(s)}`}
 function waNum(c){if(!c||c.kind!=='whatsapp')return '';let d=String(c.val||'').replace(/\D/g,'');if(d.startsWith('0'))d='27'+d.slice(1);return d.length>=10?d:''}
 function igHandle(c){if(!c||c.kind!=='instagram')return '';return String(c.val||'').trim().replace(/^.*instagram\.com\//,'').replace(/^@/,'').replace(/[\/\s?].*$/,'').replace(/[^A-Za-z0-9._]/g,'')}
 function copyText(txt,done){const fb=()=>{const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand('copy');done&&done()}catch(e){toast('Could not copy')}t.remove()};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(()=>done&&done()).catch(fb)}else fb()}
-function newDraft(){return {mine:false,name:'',type:'fixed',area:state.area||'Strand',areaOther:'',lat:null,lng:null,locText:'',photo:null,ig:'',ckind:'whatsapp',cval:'',note:'',dup:null,confirmDup:false}}
+function newDraft(){return {mine:false,name:'',type:'fixed',area:state.far?'':(state.area||'Strand'),areaTouched:false,lat:null,lng:null,locText:'',photo:null,ig:'',ckind:'whatsapp',cval:'',note:'',dup:null,confirmDup:false}}
 function topBar(label){return `<div class="top"><button class="back" data-back="1">&larr; ${label}</button><div class="wm">${logo()}Lekke<em>Bru</em></div></div>`}
 function addView(){
   const a=state.ad;
@@ -617,8 +735,8 @@ function addView(){
   <div class="sec"><h3>The place</h3>
     <label style="margin-top:0">Name</label><input class="in" data-af="name" value="${esc(a.name)}" placeholder="e.g. Sunrise Coffee Cart"/>
     <label>What is it?</label><div class="roasts"><button class="rb${a.type==='fixed'?' on':''}" data-atype="fixed">Shop or cafe</button><button class="rb${a.type==='mobile'?' on':''}" data-atype="mobile">Cart, trailer or kiosk</button></div>
-    <label>Area</label><select class="in" data-asel="area">${opts.map(o=>`<option value="${esc(o)}"${a.area===o?' selected':''}>${esc(o)}</option>`).join('')}<option value="__other"${a.area==='__other'?' selected':''}>Somewhere else</option></select>
-    ${a.area==='__other'?`<input class="in" style="margin-top:8px" data-af="areaOther" value="${esc(a.areaOther)}" placeholder="Type the area"/>`:''}
+    <label>Town or city</label><input class="in" list="areas-dl" data-af="area" value="${esc(a.area)}" placeholder="e.g. Strand, Hermanus, Sea Point" autocomplete="off"/><datalist id="areas-dl">${areas().map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+    <div style="font-size:12px;color:var(--muted);margin-top:4px">${a.lat!=null&&!a.area?'We could not match a nearby area, so type the town or city.':'Pick one from the list or type a new town or city.'}</div>
     <label>Their Instagram (optional, so people can tag them)</label><input class="in" data-af="ig" value="${esc(a.ig)}" placeholder="@theirhandle"/>
   </div>
   <div class="sec"><h3>How can we reach them? (optional)</h3>
@@ -742,26 +860,42 @@ function importFromHash(){
   }catch(e){}
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 }
-function submitAdd(){
+async function submitAdd(){
+  if(state.adding)return;
   const a=state.ad,name=a.name.trim();
   if(!name){toast('Add a name first');return}
-  const area=a.area==='__other'?a.areaOther.trim():a.area;
-  if(!area){toast('Choose or type an area');return}
+  const area=normArea(a.area);
+  if(!area){toast('Type the town or city');return}
   if(a.lat==null){toast('Set the location first');return}
   if(!a.confirmDup){const dups=nearby(a.lat,a.lng,name);if(dups.length){a.dup=dups;render();window.scrollTo(0,0);return}}
-  const sp={id:'u-'+Date.now().toString(36),name:name.slice(0,60),type:a.type,area:area.slice(0,30),lat:a.lat,lng:a.lng,user:true,addedAt:Date.now(),note:a.note.trim().slice(0,300)};
+  state.adding=true;
+  const sp={id:'u-'+Date.now().toString(36),name:name.slice(0,60),type:a.type,area:area,lat:a.lat,lng:a.lng,user:true,addedAt:Date.now(),note:a.note.trim().slice(0,300)};
   const ig=a.ig.trim().replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');if(ig)sp.ig=ig;
-  if(a.photo)sp.photo=a.photo;
-  SPOTS.push(sp);
-  if(!saveSpots()){SPOTS.pop();toast('Phone storage is full. Remove the photo and try again.');return}
+  let sharedOk=false;
+  if(sbOn()){
+    toast('Adding...');
+    const did=await shareSpot(sp);
+    if(did){
+      sp.id='db-'+did;sp.shared=true;sharedOk=true;SPOTS.push(sp);
+      if(a.photo){const row=await uploadShared(sp.id,a.photo,[],null);if(row){(shared[sp.id]=shared[sp.id]||[]).push(row);mine.push(row.id);saveMine()}else{vph[sp.id]=[{src:a.photo,tags:[],at:Date.now()}];saveVph()}}
+    }
+  }
+  if(!sharedOk){
+    if(a.photo)sp.photo=a.photo;
+    SPOTS.push(sp);
+    if(!saveSpots()){SPOTS.pop();state.adding=false;toast('Phone storage is full. Remove the photo and try again.');return}
+  }
+  state.adding=false;
   if(a.cval.trim()){cts[sp.id]={kind:a.ckind,val:a.cval.trim()};saveCts()}
+  toast(sharedOk?'Added for everyone':(sbOn()?'Saved on this phone only. It will be shared once the connection is ready.':'Saved on this phone'));
+  state.areaChosen=true;
   if(a.mine){state.rg={step:2,q:'',pid:sp.id,name:'',role:'Owner',contact:''};state.page='claim';state.area=sp.area;state.sel=sp.id;window.scrollTo(0,0);render();return}
-  state.area=sp.area;state.sel=sp.id;state.page='notify';state.pid=sp.id;state.justAdded=true;window.scrollTo(0,0);render();
+  state.area=sp.area;state.sel=sp.id;state.page='notify';state.pid=sp.id;state.justAdded=true;lastFit=null;window.scrollTo(0,0);render();
 }
 function useGPS(tgt){
   if(!navigator.geolocation){toast('Location is not available on this device');return}
   toast('Finding you...');
-  navigator.geolocation.getCurrentPosition(p=>{const o=state[tgt];if(!o)return;o.lat=p.coords.latitude;o.lng=p.coords.longitude;o.locText='';render()},()=>toast('Could not get your location. Paste a Google Maps link instead.'),{enableHighAccuracy:true,timeout:12000});
+  navigator.geolocation.getCurrentPosition(p=>{const o=state[tgt];if(!o)return;o.lat=p.coords.latitude;o.lng=p.coords.longitude;o.locText='';if(tgt==='ad')suggestArea(o);render()},()=>toast('Could not get your location. Paste a Google Maps link instead.'),{enableHighAccuracy:true,timeout:12000});
 }
 async function askAdmin(){
   if(state.admin){toast('Admin is already on');return}
@@ -830,7 +964,7 @@ function exportAll(){
     if(Object.keys(o).length)out[id]=o});
   const full={};
   if(Object.keys(out).length)full.ratings=out;
-  const added=SPOTS.filter(x=>x.user).map(x=>({name:x.name,type:x.type,area:x.area,lat:x.lat,lng:x.lng,ig:x.ig||'',note:x.note||'',hasPhoto:!!x.photo,imported:!!x.imported}));
+  const added=SPOTS.filter(x=>x.user&&!x.shared).map(x=>({name:x.name,type:x.type,area:x.area,lat:x.lat,lng:x.lng,ig:x.ig||'',note:x.note||'',hasPhoto:!!x.photo,imported:!!x.imported}));
   if(added.length)full.addedSpots=added;
   const vp={};Object.keys(vph).forEach(id=>{if(vph[id]&&vph[id].length)vp[id]=vph[id].map(q=>({tags:q.tags||[],at:q.at}))});
   if(Object.keys(vp).length)full.visitorPhotos=vp;
@@ -846,13 +980,14 @@ function shrink(file,max,q){return new Promise((res,rej)=>{const fr=new FileRead
 function openDetail(id,view,tab){state.detail=id;state.view=view||'customer';state.dtab=tab||'about';state.mainIdx=0;{const sp0=spot(id),ev0=sp0?lastEvent(id,TICKER_MS):null;if(ev0&&ev0.has_photo){const n0=galleryItems(sp0).length;if(n0>1)state.mainIdx=n0-1}}state.tags='';state.hf='';initDraft(id);window.scrollTo(0,0);render()}
 
 document.addEventListener('click',e=>{
+  if(state.qOpen&&!e.target.closest('.searchwrap'))closeSearch();
   if(e.target.closest('.wm')){const now=Date.now();wmTaps=wmTaps.filter(t=>now-t<4000);wmTaps.push(now);if(wmTaps.length>=5){wmTaps=[];askAdmin()}return}
-  const t=e.target.closest('[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
+  const t=e.target.closest('[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
   if(!t)return;
   const d=t.dataset,id=state.detail;
   if(d.pin||d.pick){selectSpot(d.pin||d.pick)}
   else if(d.selclear!==undefined){state.sel=null;render()}
-  else if(d.addspot!==undefined){state.ad=newDraft();if(t.dataset.mine)state.ad.mine=true;state.page='add';window.scrollTo(0,0);render()}
+  else if(d.addspot!==undefined){state.ad=newDraft();if(t.dataset.geo&&state.geoView){state.ad.area=normArea(state.geoView.name);state.ad.areaTouched=true}if(t.dataset.mine)state.ad.mine=true;if(t.dataset.here&&state.me){state.ad.lat=state.me.lat;state.ad.lng=state.me.lng;suggestArea(state.ad)}state.page='add';window.scrollTo(0,0);render()}
   else if(d.atype){state.ad.type=d.atype;render()}
   else if(d.ckind){state.ad.ckind=d.ckind;render()}
   else if(d.gps!==undefined)useGPS('ad');
@@ -897,7 +1032,16 @@ document.addEventListener('click',e=>{
   else if(d.osignin!==undefined){state.page='osignin';state.oc='';window.scrollTo(0,0);render()}
   else if(d.osubmit!==undefined){ownerLogin()}
   else if(d.osignout!==undefined){state.owned=[];try{localStorage.removeItem(OKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!canOwner(state.sel))state.sel=null;state.page=null;render();toast('Signed out')}
-  else if(d.area){state.area=d.area;state.sel=null;render()}
+  else if(d.area){state.geoView=null;lastFit=null;state.area=d.area;state.areaChosen=true;state.sel=null;try{localStorage.setItem('lekkebru:area',d.area)}catch(e){}render()}
+  else if(d.sarea){goArea(d.sarea)}
+  else if(d.spick){selectSpot(d.spick)}
+  else if(d.sqclear!==undefined){state.q='';state.qOpen=true;const i=document.querySelector('[data-sq]');if(i){i.value='';i.focus()}const el=document.getElementById('sres');if(el)el.innerHTML=searchResults('');const x=document.getElementById('sqx');if(x)x.style.display='none'}
+  else if(d.sgeo!==undefined){geocodeTown(state.q.trim())}
+  else if(d.sadd!==undefined){state.ad=newDraft();state.ad.area=normArea(state.q);state.ad.areaTouched=true;clearSearch();state.page='add';window.scrollTo(0,0);render()}
+  else if(d.geoback!==undefined){state.geoView=null;lastFit=null;render()}
+  else if(d.locate!==undefined){locate(true)}
+  else if(d.locno!==undefined){try{localStorage.setItem('lekkebru:locno',String(Date.now()))}catch(e){}state.locAsk=false;render()}
+  else if(d.areago){state.geoView=null;state.area=d.areago;state.areaChosen=true;state.sel=null;lastFit=null;render()}
   else if(d.back!==undefined){if(state.page){state.page=null;state.justAdded=false;state.claimDone=false;window.scrollTo(0,0);render()}else{state.detail=null;window.scrollTo(0,0);render()}}
   else if(d.view){state.view=d.view;render()}
   else if(d.main!==undefined){state.mainIdx=parseInt(d.main,10);render()}
@@ -918,23 +1062,28 @@ document.addEventListener('input',e=>{
   if(c){const r=rec(state.detail);r.scores[c]=parseFloat(t.value);save();{const ve=document.getElementById('v-'+c);ve.textContent=f1(r.scores[c]);ve.removeAttribute('style')}document.getElementById('d-'+c).hidden=true;document.getElementById('c-'+c).hidden=false;const o=overall(state.detail);document.getElementById('ov').textContent=o||'-'}
   if(t.dataset.field){rec(state.detail)[t.dataset.field]=t.value;save()}
   if(t.dataset.draft)state.draft[t.dataset.draft]=t.value;
-  if(t.dataset.af&&state.ad)state.ad[t.dataset.af]=t.value;
+  if(t.dataset.af&&state.ad){state.ad[t.dataset.af]=t.value;if(t.dataset.af==='area')state.ad.areaTouched=true}
   if(t.dataset.pf&&state.pn)state.pn[t.dataset.pf]=t.value;
   if(t.dataset.tagin!==undefined)state.tags=t.value;
   if(t.dataset.hf!==undefined)state.hf=t.value;
   if(t.dataset.jptags!==undefined)state.jptags=t.value;
   if(t.dataset.bn!==undefined&&state.bg)state.bg[t.dataset.bn]=t.value;
+  if(t.dataset.sq!==undefined){state.q=t.value;state.qOpen=true;const el=document.getElementById('sres');if(el)el.innerHTML=searchResults(state.q);const x=document.getElementById('sqx');if(x)x.style.display=state.q?'block':'none'}
   if(t.dataset.oc!==undefined){state.oc=t.value;if(t.value.toLowerCase().replace(/[^a-z0-9]/g,'').length>=10&&!state.logging){state.logging=true;ownerLogin().finally(()=>{state.logging=false})}}
   if(t.dataset.rf!==undefined&&state.rg)state.rg[t.dataset.rf]=t.value;
   if(t.dataset.rq!==undefined&&state.rg){state.rg.q=t.value;const el=document.getElementById('rres');if(el)el.innerHTML=rres(t.value)}
   if(t.dataset.nval!==undefined){const k=state.pid;cts[k]=cts[k]||{kind:'whatsapp',val:''};cts[k].val=t.value;saveCts()}
   if(t.dataset.vfield){vend(state.detail)[t.dataset.vfield]=t.value;save()}
 });
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.sq!==undefined){state.qOpen=true;const el=document.getElementById('sres');if(el)el.innerHTML=searchResults(state.q)}});
+document.addEventListener('keydown',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.sq===undefined)return;
+  if(e.key==='Escape'){closeSearch();t.blur()}
+  else if(e.key==='Enter'){e.preventDefault();const first=document.querySelector('#sres [data-sarea],#sres [data-spick]');if(first)first.click();else if(state.q.trim().length>=2)geocodeTown(state.q.trim())}});
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.amine!==undefined){state.ad.mine=t.checked;return}
   if(t.dataset.asel==='area'){state.ad.area=t.value;render();return}
-  if(t.dataset.af==='locText'){const pl=parseLoc(t.value);if(pl){state.ad.lat=pl[0];state.ad.lng=pl[1];render()}else if(t.value.trim())toast('Could not find coordinates in that');return}
+  if(t.dataset.af==='locText'){const pl=parseLoc(t.value);if(pl){state.ad.lat=pl[0];state.ad.lng=pl[1];suggestArea(state.ad);render()}else if(t.value.trim())toast('Could not find coordinates in that');return}
   if(t.dataset.pf==='locText'){const pl=parseLoc(t.value);if(pl){state.pn.lat=pl[0];state.pn.lng=pl[1];render()}else if(t.value.trim())toast('Could not find coordinates in that');return}
   if(t.type==='file'&&t.dataset.upload==='vphoto'){
     const id=t.dataset.spot||state.detail;
@@ -966,7 +1115,10 @@ document.addEventListener('change',async e=>{
 importFromHash();
 let ownerLinkCode=null;
 {const m=location.hash.match(/^#owner=([A-Za-z0-9-]{8,24})$/);if(m){ownerLinkCode=m[1];try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
+{const m=location.hash.match(/^#spot=(db-[A-Za-z0-9-]{8,40})$/);if(m){state.pendingSpot=m[1];try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
+if(!state.detail){try{const sv=localStorage.getItem('lekkebru:area');if(sv&&areas().indexOf(sv)>-1)state.area=sv}catch(e){}}
 render();
+initLocation();
 if(ownerLinkCode){state.oc=ownerLinkCode;ownerLogin(true)}
 setInterval(()=>{if(!document.hidden)softRender()},60000);
 if(sbOn()){loadShared().then(syncLocal);setInterval(()=>{if(!document.hidden)loadShared()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShared()})}

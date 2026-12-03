@@ -208,7 +208,7 @@ const SPOTS=[
 ];
 const EXTRA={'blue-kiosk':{web:'merkavacoffee.co.za'},'glass-building-cafe':{web:'ourcafes.bootlegger.coffee',addr:'188 Beach Road, Strand'},'merkava-coffee':{web:'merkavacoffee.co.za'},'belgian-waffle-house':{web:'belgianwafflehouse.co.za',addr:'97 Beach Rd, Strand'},'vida-e-caffe':{web:'vidaecaffe.com'},'osteria':{web:'osteria.co.za'},'curbside-coffee':{web:'curbsidecoffee.co.za'},'bootlegger':{web:'ourcafes.bootlegger.coffee'},'chilli-bean-co':{ig:'chillibeancompany'}};
 SPOTS.forEach(x=>Object.assign(x,EXTRA[x.id]||{}));
-const CATS=[['coffee','Coffee taste'],['view','View'],['social','Social and atmosphere'],['value','Value for money'],['service','Service and friendliness'],['food','Food and treats'],['comfort','Seating and comfort'],['reliability','Reliability (will they be there?)']];
+const CATS=[['coffee','Coffee taste'],['view','View'],['social','Social and atmosphere'],['value','Value for money'],['service','Barista engagement and friendliness'],['food','Food and treats'],['comfort','Seating and comfort'],['reliability','Reliability (will they be there?)']];
 const ROASTS=['Light','Medium','Medium-dark','Dark','Not sure'];
 const DEMO={'narries-brew':{coffee:9.0,view:9.0,social:9.0,value:8.5,service:9.5,food:8.0,comfort:7.5,reliability:8.5}};
 function blurb(s){return s.owner?'A fictional test cart. Nothing here is real, it exists so owner tools can be tried out.':s.type==='fixed'?'Good coffee, friendly people and a lekker beachfront setting.':'A friendly pop-up with real beachfront character and a coffee worth stopping for.'}
@@ -248,7 +248,7 @@ function rec(id){if(!db[id])db[id]={scores:{},roast:'',roaster:'',price:'',notes
 function vend(id){const r=rec(id);if(!r.vendor)r.vendor={open:false,openedAt:null,special:null,about:'',roast:'',beans:'',flat:'',menu:[],menuPhotos:[],photos:[]};return r.vendor}
 function f1(x){return Number(x).toFixed(1)}
 function eff(id,k){const u=rec(id).scores[k];return typeof u==='number'?u:(DEMO[id]?DEMO[id][k]:null)}
-function overall(id){const v=CATS.map(c=>eff(id,c[0])).filter(x=>typeof x==='number');return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):null}
+function overall(id){const cc=commRat[id];if(cc&&cc.all!=null)return cc.all.toFixed(1);const v=CATS.map(c=>eff(id,c[0])).filter(x=>typeof x==='number');return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):null}
 function logo(){return `<svg width="22" height="24" viewBox="0 0 24 26" fill="none" stroke="#1D6B4B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:6px" aria-hidden="true"><path d="M8 7c-1.5-1.7 1.5-2.7 0-4.8M12 7c-1.5-1.7 1.5-2.7 0-4.8M16 7c-1.5-1.7 1.5-2.7 0-4.8"/><path d="M5 11h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" fill="#1D6B4B"/><path d="M17 12.5h1.4a2.6 2.6 0 0 1 0 5.2H17"/><path d="M3 24h18"/></svg>`}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function spot(id){return SPOTS.find(s=>s.id===id)}
@@ -422,7 +422,9 @@ function specialLine(v){const sp=v&&v.special;return sp?`${esc(sp.title)}${sp.pr
 
 // ===== Live check-ins ("I just bought a coffee") =====
 const FLASH_MS=30*60000,TICKER_MS=3*3600000;
-let liveShared=[],liveLocal=[];
+let liveShared=[],liveLocal=[],commRat={};
+function devId(){try{let d=localStorage.getItem('lekkebru:dev');if(!d){d='d'+Math.random().toString(36).slice(2,12)+Date.now().toString(36);localStorage.setItem('lekkebru:dev',d)}return d}catch(e){return 'anon'+Math.random().toString(36).slice(2,10)}}
+function calcComm(rows){const seen={},m={};rows.forEach(x=>{const k=x.spot_id+'|'+x.device;if(seen[k]||!x.scores)return;seen[k]=1;const c=m[x.spot_id]=m[x.spot_id]||{n:0,sum:{},cnt:{}};c.n++;Object.keys(x.scores).forEach(q=>{const v=x.scores[q];if(typeof v==='number'){c.sum[q]=(c.sum[q]||0)+v;c.cnt[q]=(c.cnt[q]||0)+1}})});Object.keys(m).forEach(id=>{const c=m[id];c.avg={};Object.keys(c.sum).forEach(q=>{c.avg[q]=c.sum[q]/c.cnt[q]});const v=Object.keys(c.avg).map(q=>c.avg[q]);c.all=v.length?v.reduce((a,b)=>a+b,0)/v.length:null});return m}
 try{liveLocal=JSON.parse(localStorage.getItem('lekkebru:checkins')||'[]')}catch(e){liveLocal=[]}
 function saveLive(){try{const now=Date.now();liveLocal=liveLocal.filter(e=>now-e.at<TICKER_MS).slice(-50);localStorage.setItem('lekkebru:checkins',JSON.stringify(liveLocal))}catch(e){}}
 function ago(ms){const m=Math.floor((Date.now()-ms)/60000);if(m<1)return 'just now';if(m<60)return m+' min ago';return Math.floor(m/60)+' h ago'}
@@ -450,6 +452,7 @@ async function loadShared(){
     if(r.ok){const rows=await r.json(),m={};rows.forEach(x=>{if(reported.indexOf(x.id)>-1)return;(m[x.spot_id]=m[x.spot_id]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-photos/'+x.path,tags:x.tags||[],author:x.author||'',at:x.created_at})});shared=m}
     try{const rc=await fetch(sbBase()+'/rest/v1/checkins?select=id,spot_id,name,has_photo,created_at&created_at=gte.'+encodeURIComponent(new Date(Date.now()-TICKER_MS).toISOString())+'&order=created_at.desc&limit=100',{headers:sbH()});if(rc.ok){const rows=await rc.json();liveShared=rows.map(x=>({id:x.id,spot_id:x.spot_id,name:x.name,has_photo:!!x.has_photo,at:Date.parse(x.created_at)}))}}catch(e){}
     try{const rs=await fetch(sbBase()+'/rest/v1/spots?select=id,name,type,area,lat,lng,ig,note,created_at&hidden=eq.false&order=created_at.asc&limit=2000',{headers:sbH()});if(rs.ok){state.spotsOk=true;syncSharedSpots(await rs.json())}}catch(e){}
+    try{const rr=await fetch(sbBase()+'/rest/v1/ratings?select=spot_id,device,scores,created_at&hidden=eq.false&order=created_at.desc&limit=3000',{headers:sbH()});if(rr.ok)commRat=calcComm(await rr.json())}catch(e){}
     const r2=await fetch(sbBase()+'/rest/v1/handles?select=spot_id,ig',{headers:sbH()});
     if(r2.ok){const rows=await r2.json(),m={};rows.forEach(x=>{m[x.spot_id]=x.ig});sharedHnd=m}
   }catch(e){}
@@ -588,7 +591,7 @@ function home(){
   const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
   if(mine.length)h+=`<div class="prev2" style="background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">${state.admin?'Owner test carts (admin)':'Your owner view'}</div><div class="blurb" style="margin-top:4px">${state.admin?'Fictional carts for testing the owner tools. Only you can see them.':'Open your cart to manage it.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${mine.map(x=>`<button class="btn" data-owner="${x.id}">${esc(x.name)}</button>`).join('')}${state.admin?'':'<button class="btn alt" data-osignout="1">Sign out</button>'}</div></div>`;
   if(claims.length&&!mine.length){const cl=claims[claims.length-1];h+=`<div class="prev2"><div style="font-weight:500">Registration sent</div><div class="blurb" style="margin-top:4px">We have your request for ${esc(cl.spot)}. We will send you an access code once we have checked it.</div><button class="btn alt" data-osignin="1">I have a code</button></div>`}
-  h+=`<div class="foot">${sbOn()?(state.spotsOk?'Photos, Instagram handles and new spots you add are shared with everyone. Ratings and pins are saved on this phone only for now.':'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.'):'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}<div style="margin-top:10px;font-size:11px">Map data &copy; OpenStreetMap contributors</div></div>`;
+  h+=`<div class="foot">${sbOn()?(state.spotsOk?'Photos, Instagram handles and new spots you add are shared with everyone. Pins are saved on this phone only for now. Ratings are shared when you tap Share my rating.':'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.'):'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}<div style="margin-top:10px;font-size:11px">Map data &copy; OpenStreetMap contributors</div></div>`;
   return h;
 }
 
@@ -688,14 +691,16 @@ function aboutTab(s,r,v){
   h+=`<div class="note">Want to know how others rate it? Open the Ratings tab.</div><div style="height:40px"></div>`;
   return h;
 }
+function commHTML(id){const c=commRat[id];if(!c)return '';return `<div class="sec"><h3>Community rating</h3><div style="font-size:12px;color:var(--muted);margin:2px 0 8px">${c.n} ${c.n===1?'person has':'people have'} rated this spot</div>${CATS.filter(x=>c.avg[x[0]]!=null).map(x=>`<div class="rate-top" style="padding:3px 0"><span>${x[1]}</span><span class="rate-val">${f1(c.avg[x[0]])}</span></div>`).join('')}</div>`}
+async function shareRating(id){const r=rec(id),sc={};CATS.forEach(c=>{if(typeof r.scores[c[0]]==='number')sc[c[0]]=r.scores[c[0]]});if(!Object.keys(sc).length){toast('Move a slider first, then share');return}try{const x=await fetch(sbBase()+'/rest/v1/ratings',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({spot_id:id,device:devId(),scores:sc})});if(x.ok){toast('Thanks! Your rating is shared');sbBusy=false;loadShared()}else toast('Could not share yet. Ask Nardus to finish the ratings setup')}catch(e){toast('No connection. Try again')}}
 function ratingsTab(s,r){
   const o=overall(s.id),hasDemo=!!DEMO[s.id];
   let h=`<div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h3 style="margin:0">LekkeScore</h3><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">${hasDemo?'Demo scores for the test cart.':(o?'Your rating, saved on this phone. Community scores will join it when LekkeBru goes live.':'No ratings yet. Be the first to rate this spot. Yours is saved on this phone and joins the community scores when LekkeBru goes live.')}</div></div><div class="big" id="ov">${o||'-'}</div></div></div>
-  <div class="sec"><h3>Rate this spot, out of 10</h3>`;
+  ${commHTML(s.id)}<div class="sec"><h3>Rate this spot, out of 10</h3>`;
   CATS.forEach(([k,lbl])=>{const u=r.scores[k],has=typeof u==='number',val=eff(s.id,k),none=val==null;
     h+=`<div class="rate"><div class="rate-top"><span>${lbl}</span><span><span class="rate-val" id="v-${k}"${none?' style="color:var(--muted);font-weight:400;font-size:13px;font-family:DM Sans,sans-serif"':''}>${none?'Not rated':f1(val)}</span><span class="demo-tag" id="d-${k}"${(has||none)?' hidden':''}>demo</span></span></div><input type="range" min="0" max="10" step="0.5" value="${none?5:val}" data-cat="${k}"/><button class="clr" id="c-${k}" data-clear="${k}"${has?'':' hidden'}>${hasDemo?'Reset to demo':'Clear my rating'}</button></div>`});
   h+=`</div><div class="sec"><h3>Your notes</h3><textarea class="in" data-field="notes" placeholder="What stood out? Best seat, best time, what to order">${esc(r.notes)}</textarea></div>
-  <div class="note">Saved on this phone only for now.</div><div class="foot"><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button><div id="exp"></div></div>`;
+  ${sbOn()?`<button class="btn" style="width:100%;margin-top:4px" data-shrate="${s.id}">Share my rating with everyone</button><div class="note">Your sliders stay on this phone until you tap the button. Sharing again replaces your earlier rating.</div>`:'<div class="note">Saved on this phone only for now.</div>'}<div class="foot"><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button><div id="exp"></div></div>`;
   return h;
 }
 function detail(){
@@ -984,7 +989,7 @@ function openDetail(id,view,tab){state.detail=id;state.view=view||'customer';sta
 document.addEventListener('click',e=>{
   if(state.qOpen&&!e.target.closest('.searchwrap'))closeSearch();
   if(e.target.closest('.wm')){const now=Date.now();wmTaps=wmTaps.filter(t=>now-t<4000);wmTaps.push(now);if(wmTaps.length>=5){wmTaps=[];askAdmin()}return}
-  const t=e.target.closest('[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
+  const t=e.target.closest('[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
   if(!t)return;
   const d=t.dataset,id=state.detail;
   if(d.pin||d.pick){selectSpot(d.pin||d.pick)}
@@ -1049,6 +1054,7 @@ document.addEventListener('click',e=>{
   else if(d.main!==undefined){state.mainIdx=parseInt(d.main,10);render()}
   else if(d.roast){const r=rec(id);r.roast=r.roast===d.roast?'':d.roast;save();render()}
   else if(d.clear){const r=rec(id);delete r.scores[d.clear];save();render()}
+  else if(d.shrate){shareRating(d.shrate)}
   else if(d.export!==undefined)exportAll();
   else if(d.setopen!==undefined){const v=vend(id);v.open=d.setopen==='1';v.openedAt=Date.now();save();render();toast(v.open?'You are marked open':'You are marked closed')}
   else if(d.pub!==undefined){const v=vend(id),dr=state.draft;if(!dr.stitle.trim()){toast('Add a name for the special first');return}v.special={title:dr.stitle.trim(),desc:dr.sdesc.trim(),price:dr.sprice.trim(),until:dr.suntil};save();render();toast('Special published')}

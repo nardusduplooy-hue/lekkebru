@@ -129,8 +129,10 @@ select.in{appearance:auto}
 .lmapbox.zs .cupm.sel svg{transform:scale(.95)}
 .lmapbox.zm .cupm.sel svg{transform:scale(1.1)}
 .lmapbox.zs .cupm .glow,.lmapbox.zm .cupm .glow{bottom:2px}
-.cupm .glow{position:absolute;left:50%;bottom:4px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:rgba(46,204,113,.5);animation:glowpulse 1.4s ease-out infinite}
-@keyframes glowpulse{0%{transform:scale(.5);opacity:.8}100%{transform:scale(1.9);opacity:0}}
+.cupm .glow{position:absolute;left:50%;bottom:0;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:radial-gradient(circle,rgba(46,230,120,.95) 0%,rgba(46,204,113,.6) 45%,rgba(46,204,113,0) 72%);animation:glowflick 1s ease-in-out infinite;pointer-events:none}
+@keyframes glowflick{0%,100%{transform:scale(.8);opacity:1}50%{transform:scale(1.7);opacity:.15}}
+.cupm.live svg{animation:cupflick 1s ease-in-out infinite}
+@keyframes cupflick{0%,100%{filter:drop-shadow(0 0 7px #2ee678) drop-shadow(0 0 2px #2ee678);opacity:1}50%{filter:drop-shadow(0 0 1px #2ee678);opacity:.55}}
 .cupm.unv::before{content:"";position:absolute;left:1px;top:19px;width:38px;height:26px;border:2px dashed rgba(26,20,16,.5);border-radius:50%}
 .steam path{fill:none;stroke:#7A6F65;stroke-width:2.4;stroke-linecap:round;opacity:0;transform-box:fill-box;transform-origin:center}
 .live .steam path{animation:steam 1.6s ease-in-out infinite}

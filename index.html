@@ -239,7 +239,7 @@ SPOTS.forEach(x=>Object.assign(x,EXTRA[x.id]||{}));
 const CATS=[['coffee','Coffee taste'],['view','View'],['social','Social and atmosphere'],['value','Value for money'],['service','Barista engagement and friendliness'],['food','Food and treats'],['comfort','Seating and comfort'],['reliability','Reliability (will they be there?)']];
 const ROASTS=['Light','Medium','Medium-dark','Dark','Not sure'];
 const DEMO={'narries-brew':{coffee:9.0,view:9.0,social:9.0,value:8.5,service:9.5,food:8.0,comfort:7.5,reliability:8.5}};
-function blurb(s){return s.owner?'A fictional test cart. Nothing here is real, it exists so owner tools can be tried out.':s.type==='fixed'?'Good coffee, friendly people and a lekker beachfront setting.':'A friendly pop-up with real beachfront character and a coffee worth stopping for.'}
+function blurb(s){return (s.owner&&!s.pub)?'A fictional test cart. Nothing here is real, it exists so owner tools can be tried out.':s.type==='fixed'?'Good coffee, friendly people and a lekker beachfront setting.':'A friendly pop-up with real beachfront character and a coffee worth stopping for.'}
 const SEED_AREAS=['Strand',"Gordon's Bay",'Clarence Drive','Somerset West'];
 const COASTAL=['Strand',"Gordon's Bay",'Clarence Drive','Sea Point','Green Point','Mouille Point'];
 function areas(){return SEED_AREAS.concat([...new Set(vis().map(s=>s.area))].filter(a=>!SEED_AREAS.includes(a)))}
@@ -272,13 +272,13 @@ async function verifyCode(code,saltHex,hashHex){try{const norm=String(code).toLo
 async function checkAdmin(code){return verifyCode(code,ADMIN_SALT,ADMIN_HASH)}
 const OWNERS={'narries-brew':{salt:'cd19c1c5661a0e9d642875cbd03d2814',hash:'e05a87dffa852c932300a51a8a5432d07c43686deaf8734dc8c5ed4407810453'},'jannes-dark-coffee':{salt:'d4f03279532c43b0942ea931026d6a1b',hash:'a74c8cabe861d00aaa6eba1d30253f58eb57ed64bd00310156e3d077dd4dbed5'},'jackies-coffee-parlor':{salt:'da69d6c5854de63a3a1671cc542fec6c',hash:'8a5c4b528dfa9abfdff36af20d47d789d02cacbb65c4f65e0c994c77256c418c'}};
 const OKEY='lekkebru:owned';
-const REG_WHATSAPP='',REG_EMAIL='';
+const REG_WHATSAPP='27836678144',REG_EMAIL='';
 function canOwner(id){return state.admin||state.owned.indexOf(id)>-1}
-function vis(){return SPOTS.filter(x=>!x.owner||canOwner(x.id))}
+function vis(){return SPOTS.filter(x=>!x.owner||x.pub||canOwner(x.id))}
 function saveSpots(){try{localStorage.setItem(SKEY,JSON.stringify(SPOTS.filter(x=>x.user&&!x.shared)));return true}catch(e){return false}}
 function saveCts(){try{localStorage.setItem(CKEY,JSON.stringify(cts))}catch(e){}}
 function saveClaims(){try{localStorage.setItem(LKEY,JSON.stringify(claims))}catch(e){}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){return false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));if(typeof queueVendorPush==='function')queueVendorPush();return true}catch(e){return false}}
 function rec(id){if(!db[id])db[id]={scores:{},roast:'',roaster:'',price:'',notes:''};return db[id]}
 function vend(id){const r=rec(id);if(!r.vendor)r.vendor={open:false,openedAt:null,special:null,about:'',roast:'',beans:'',flat:'',menu:[],menuPhotos:[],photos:[]};return r.vendor}
 function f1(x){return Number(x).toFixed(1)}
@@ -290,7 +290,7 @@ function spot(id){return SPOTS.find(s=>s.id===id)}
 function colour(t){return t==='fixed'?'#1D6B4B':'#BA7517'}
 function typeLabel(t){return t==='fixed'?'Fixed shop':'Mobile trailer or kiosk'}
 function hhmm(ts){return new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
-function status(id){const s=spot(id);if(!s||!s.owner)return null;return vend(id).open?'open':'closed'}
+function status(id){const s=spot(id);if(!s||!s.owner)return null;const v=vend(id);if(v.open&&s.pub&&v.openedAt&&Date.now()-v.openedAt>14*3600000)return 'closed';return v.open?'open':'closed'}
 function statusChip(id){const st=status(id),ev=lastEvent(id,FLASH_MS);
   if(st==='open')return `<span class="chip c-open">Open now</span>`;
   if(ev)return `<span class="chip c-open">Coffee bought ${ago(ev.at)}</span>`;
@@ -300,7 +300,7 @@ function galleryItems(s){
   if(v&&v.photos.length)base=v.photos.map(x=>({src:x}));
   else if(s.pics&&s.pics.length)base=s.pics.map(x=>({src:x}));
   else if(s.photo)base=[{src:s.photo}];
-  else if(s.owner||(!s.user&&s.src!=='web'))base=[{src:`photos/${s.id}.jpg`}];
+  else if((s.owner&&!s.pub)||(!s.owner&&!s.user&&s.src!=='web'))base=[{src:`photos/${s.id}.jpg`}];
   const sh=(shared[s.id]||[]).map(q=>({src:q.src,vis:true,shared:true,id:q.id,tags:q.tags||[],author:q.author||''}));
   const vp=(vph[s.id]||[]).map((q,i)=>({src:q.src,vis:true,tags:q.tags||[],i}));
   return base.concat(sh).concat(vp);
@@ -497,6 +497,7 @@ async function loadShared(){
     const r2=await fetch(sbBase()+'/rest/v1/handles?select=spot_id,ig',{headers:sbH()});
     if(r2.ok){const rows=await r2.json(),m={};rows.forEach(x=>{m[x.spot_id]=x.ig});sharedHnd=m}
   }catch(e){}
+  try{await syncVendors()}catch(e){}
   sbBusy=false;afterLoad();softRender();
 }
 async function uploadShared(id,dataUrl,tags,author){
@@ -617,7 +618,7 @@ function ownerBar(){const T=[['home','Home'],['spot','My spot'],['uploads','Uplo
 function appHeader(){return `<div class="top"><div class="wm">${logo()}Lekke<em>Bru</em></div><button class="areapill" data-areapick="1">${pinSVG()}${esc(state.area)} &#9662;</button></div>`}
 function heartBtn(id){return `<button class="heart${isSaved(id)?' on':''}" data-save="${id}" aria-label="${isSaved(id)?'Remove from Saved':'Save'}"><svg width="24" height="24" viewBox="0 0 24 24" fill="${isSaved(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg></button>`}
 function spotCard(s){const rt=overall(s.id),ig=igOf(s),st=statusChip(s.id),dk=state.me&&s.lat!=null?kmText(s):'';
-  return `<div class="card2" data-open="${s.id}" role="button">${img(s,'thumb')}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;display:block">${esc(s.name)}${s.owner?'<span class="tag-test">test</span>':''}${s.user?'<span class="tag-test">visitor added</span>':''}</span><span style="font-size:12px;color:var(--muted);display:block;margin-top:2px">${typeLabel(s.type)} &middot; ${esc(s.area)}${dk?' &middot; '+dk:''}</span><span style="display:block;margin-top:5px">${st||'<span style="font-size:12px;font-style:italic;color:var(--muted)">Hours not confirmed</span>'}${rt?` <span style="font-size:12px;color:var(--text);font-weight:600">&#9733; ${rt}</span>`:''}</span></span>${heartBtn(s.id)}</div>`}
+  return `<div class="card2" data-open="${s.id}" role="button">${img(s,'thumb')}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;display:block">${esc(s.name)}${s.owner&&!s.pub?'<span class="tag-test">test</span>':''}${s.user&&!s.pub?'<span class="tag-test">visitor added</span>':''}</span><span style="font-size:12px;color:var(--muted);display:block;margin-top:2px">${typeLabel(s.type)} &middot; ${esc(s.area)}${dk?' &middot; '+dk:''}</span><span style="display:block;margin-top:5px">${st||'<span style="font-size:12px;font-style:italic;color:var(--muted)">Hours not confirmed</span>'}${rt?` <span style="font-size:12px;color:var(--text);font-weight:600">&#9733; ${rt}</span>`:''}</span></span>${heartBtn(s.id)}</div>`}
 function installBox(force){if(isStandalone())return '';let k='';try{k=localStorage.getItem('lekkebru:noinst')||''}catch(e){}if(k&&!force)return '';
   let body;if(deferredInstall)body=`<button class="btn" style="margin-top:8px" data-install="1">Install LekkeBru</button>`;else if(isIOS())body=`On your iPhone: open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.`;else body=`On Android: tap the <b>three dots</b> in Chrome, then <b>Add to Home screen</b>.`;
   return `<div class="instbox"><b>Add LekkeBru to your Home Screen</b><br>${body}${force?'':`<div><button class="clr" style="margin-top:6px" data-noinst="1">Not now</button></div>`}</div>`}
@@ -645,7 +646,7 @@ function mapScreen(){
   <div class="legend" style="padding-top:8px"><span class="lgi">${cupSVG('#1D6B4B')}Fixed shop</span><span class="lgi">${cupSVG('#BA7517')}Cart or kiosk</span><span class="lgi live">${cupSVG('#1D6B4B')}Steaming = open now</span><span class="lgi"><i></i>Not verified yet</span></div>`;
   h+=sel?selCardHTML(sel):`<div class="prev">Tap a coffee cup on the map to see the spot.</div>`;
   return h+tabbar()}
-function savedView(){const L=saved.map(id=>spot(id)).filter(x=>x&&(!x.owner||canOwner(x.id)));
+function savedView(){const L=saved.map(id=>spot(id)).filter(x=>x&&(!x.owner||x.pub||canOwner(x.id)));
   let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">Your <em>saved</em> spots</h1></div><div style="padding:12px 20px 0">`;
   if(!L.length)h+=`<div class="prev2" style="margin:0"><div style="font-weight:500">Nothing saved yet</div><div class="blurb" style="margin-top:4px">Tap the heart on any coffee spot and it will be kept here, so you can find it again.</div><button class="btn" data-nav="explore">Find coffee</button></div>`;
   else h+=L.map(spotCard).join('');
@@ -683,7 +684,7 @@ function oldHome(){
   h+=`<div class="prev2" style="background:var(--green-l);border-color:#97C459"><div style="font-weight:500">Visited somewhere that is not on the map?</div><div class="blurb" style="margin-top:4px">Snap a photo, drop the pin, and let them know they are on LekkeBru.</div><button class="btn" data-addspot="1">Add a cart or shop</button> <button class="btn alt" data-invite="1">Invite friends</button></div>`;
   const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
   if(mine.length)h+=`<div class="prev2" style="background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">${state.admin?'Owner test carts (admin)':'Your owner view'}</div><div class="blurb" style="margin-top:4px">${state.admin?'Fictional carts for testing the owner tools. Only you can see them.':'Open your cart to manage it.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${mine.map(x=>`<button class="btn" data-owner="${x.id}">${esc(x.name)}</button>`).join('')}${state.admin?'':'<button class="btn alt" data-osignout="1">Sign out</button>'}</div></div>`;
-  if(claims.length&&!mine.length){const cl=claims[claims.length-1];h+=`<div class="prev2"><div style="font-weight:500">Registration sent</div><div class="blurb" style="margin-top:4px">We have your request for ${esc(cl.spot)}. We will send you an access code once we have checked it.</div><button class="btn alt" data-osignin="1">I have a code</button></div>`}
+  if(claims.length&&!mine.length){const cl=claims[claims.length-1];h+=`<div class="prev2"><div style="font-weight:500">Registration sent</div><div class="blurb" style="margin-top:4px">We have your request for ${esc(cl.spot)}. We will WhatsApp you once we have checked it. Then sign in with your PIN.</div><button class="btn" data-ocheck="1">Check if I am approved</button></div>`}
   h+=`<div class="foot">${sbOn()?(state.spotsOk?'Photos, Instagram handles and new spots you add are shared with everyone. Pins are saved on this phone only for now. Ratings are shared when you tap Share my rating.':'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.'):'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}<div style="margin-top:10px;font-size:11px">Map data &copy; OpenStreetMap contributors</div></div>`;
   return h;
 }
@@ -702,6 +703,44 @@ function menuView(v){
   if(!v.menu.length&&!v.menuPhotos.length)return `<div class="sec"><h3>Menu</h3><div style="font-size:14px;color:var(--muted)">Menu coming soon.</div></div>`;
   return `<div class="sec"><h3>Menu</h3>${v.menu.map(m=>`<div class="mrow"><span>${esc(m.n)}</span><b>${esc(m.p)}</b></div>`).join('')}${v.menuPhotos.map(x=>`<img src="${x}" alt="Menu" style="width:100%;border-radius:10px;border:0.5px solid var(--border);margin-top:10px"/>`).join('')}</div>`;
 }
+const PKEY2='lekkebru:opins';let ownerPins={};try{ownerPins=JSON.parse(localStorage.getItem(PKEY2)||'{}')}catch(e){ownerPins={}}
+function savePins(){try{localStorage.setItem(PKEY2,JSON.stringify(ownerPins))}catch(e){}}
+let vendSynced=false,lastPushed={},pushT=null,pushing=false;
+function vendData(v){return {open:!!v.open,openedAt:v.openedAt||null,special:v.special||null,about:v.about||'',roast:v.roast||'',beans:v.beans||'',flat:v.flat||'',menu:v.menu||[],menuPhotos:v.menuPhotos||[],photos:v.photos||[]}}
+function markClaimed(id){const s=spot(id);if(s){s.owner=true;s.pub=true}return s}
+function mergeVendor(id,data){const v=vend(id);const dirty=lastPushed[id]!==undefined&&JSON.stringify(vendData(v))!==lastPushed[id];if(canOwner(id)&&dirty)return;
+  ['open','openedAt','special','about','roast','beans','flat'].forEach(k=>{if(k in data)v[k]=data[k]});['menu','menuPhotos','photos'].forEach(k=>{if(Array.isArray(data[k]))v[k]=data[k]});
+  lastPushed[id]=JSON.stringify(vendData(v));try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+async function syncVendors(){
+  try{
+    const rc=await fetch(sbBase()+'/rest/v1/claimed_spots?select=spot_id',{headers:sbH()});if(!rc.ok)return;
+    const ids=(await rc.json()).map(x=>x.spot_id);ids.forEach(markClaimed);
+    const rv=await fetch(sbBase()+'/rest/v1/vendor_data?select=spot_id,data',{headers:sbH()});if(!rv.ok)return;
+    const rows=await rv.json(),seen={};rows.forEach(x=>{seen[x.spot_id]=1;if(spot(x.spot_id))mergeVendor(x.spot_id,x.data||{})});
+    ids.forEach(id=>{if(!seen[id]&&lastPushed[id]===undefined)lastPushed[id]=JSON.stringify(vendData(vend(id)))});
+    vendSynced=true;
+  }catch(e){}
+}
+async function uploadVendorImg(id,dataUrl){try{const f=dataUrlToFile(dataUrl,'v.jpg');const safe=String(id).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,60);const path='vendor/'+safe+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';const up=await fetch(sbBase()+'/storage/v1/object/spot-photos/'+path,{method:'POST',headers:sbH({'Content-Type':'image/jpeg','x-upsert':'false'}),body:f});if(!up.ok)return null;return sbBase()+'/storage/v1/object/public/spot-photos/'+path}catch(e){return null}}
+function queueVendorPush(){if(!sbOn())return;clearTimeout(pushT);pushT=setTimeout(pushVendors,1500)}
+async function pushVendors(){
+  if(!sbOn()||!vendSynced||pushing)return;pushing=true;
+  try{for(const id of state.owned){const s=spot(id);if(!s||!s.pub)continue;const pin=ownerPins[id];if(!pin)continue;const v=vend(id);
+    for(const k of ['photos','menuPhotos']){for(let i=0;i<v[k].length;i++){if(String(v[k][i]).indexOf('data:')===0){const u=await uploadVendorImg(id,v[k][i]);if(u){v[k][i]=u;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}}}}
+    if([].concat(v.photos,v.menuPhotos).some(x=>String(x).indexOf('data:')===0))continue;
+    const js=JSON.stringify(vendData(v));if(lastPushed[id]===js)continue;
+    const r=await fetch(sbBase()+'/rest/v1/rpc/owner_set',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({p_spot:id,p_pin:pin,p_data:vendData(v)})});
+    if(r.ok){const t=await r.json();if(t==='ok')lastPushed[id]=js;else if(t==='bad'||t==='none'){toast('Your PIN no longer works. Sign in again.')}}
+  }}catch(e){}
+  pushing=false;
+}
+async function pinLogin(id,pin){
+  if(!sbOn()){toast('You need an internet connection to sign in');return false}
+  toast('Checking...');let t='';
+  try{const r=await fetch(sbBase()+'/rest/v1/rpc/owner_login',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({p_spot:id,p_pin:pin})});if(!r.ok){toast('Could not check right now. Try again');return false}t=await r.json()}catch(e){toast('No connection. Try again');return false}
+  if(t==='ok'){markClaimed(id);ownerPins[id]=pin;savePins();if(state.owned.indexOf(id)<0)state.owned.push(id);try{localStorage.setItem(OKEY,JSON.stringify(state.owned))}catch(e){}
+    vendSynced=false;await syncVendors();const sp=spot(id);state.page=null;state.oc='';state.area=sp?sp.area:state.area;toast('Signed in as the owner of '+(sp?sp.name:'your place'));openDetail(id,'owner','about');return true}
+  toast(t==='pending'?'Not approved yet. We will WhatsApp you when it is done.':t==='locked'?'Too many tries. Wait 15 minutes and try again.':t==='none'?'No registration found for that place.':'That PIN is not right.');return false}
 function ownerTools(s){
   const v=vend(s.id),d=state.draft;
   let h=`<div class="note" style="margin-top:12px"><b>Owner view.</b> This is what a cart owner manages. Switch to Customer view to see what the public sees.</div>${state.admin?'':'<div class="note" style="margin-top:6px">Signed in as the owner of this spot. <button class="clr" data-osignout="1">Sign out</button></div>'}
@@ -736,7 +775,7 @@ function ownerTools(s){
     <div class="grid2" style="margin-top:8px"><div><label>Item</label><input class="in" data-draft="iname" value="${esc(d.iname)}" placeholder="Flat white"/></div><div><label>Price</label><input class="in" data-draft="iprice" value="${esc(d.iprice)}" placeholder="R38"/></div></div>
     <button class="btn alt" data-additem="1">Add item</button>
   </div>
-  <div class="sec"><h3>Test data</h3><div style="font-size:13px;color:var(--muted)">Everything above is stored on this phone only.</div><button class="btn red" data-reset="1">Clear all test data for this cart</button></div>`;
+  ${s.pub?'<div class="sec"><h3>Live for everyone</h3><div style="font-size:13px;color:var(--muted);line-height:1.45">Whatever you change here is saved and shown to everyone who opens LekkeBru. If you forget to close, you switch to Closed by yourself after 14 hours.</div></div>':'<div class="sec"><h3>Test data</h3><div style="font-size:13px;color:var(--muted)">Everything above is stored on this phone only.</div><button class="btn red" data-reset="1">Clear all test data for this cart</button></div>'}`;
   return h;
 }
 
@@ -798,13 +837,13 @@ function ratingsTab(s,r){
 }
 function detail(){
   const s=spot(state.detail);
-  if(s.owner&&!canOwner(s.id)){state.detail=null;return home()}
+  if(s.owner&&!s.pub&&!canOwner(s.id)){state.detail=null;return home()}
   const r=rec(s.id),v=s.owner?vend(s.id):null,owner=s.owner&&canOwner(s.id)&&state.view==='owner',ig=igOf(s);
   let h=`<div class="top"><button class="back" data-back="1">&larr; Back</button><div class="wm">${logo()}Lekke<em>Bru</em></div></div>`;
   if(s.owner&&canOwner(s.id))h+=`<div class="seg"><button class="${owner?'on':''}" data-view="owner">Owner view</button><button class="${owner?'':'on'}" data-view="customer">Customer view</button></div>`;
   h+=gallery(s);
   h+=videosHTML(s);
-  h+=`<div class="ident"><h1>${esc(s.name)}${s.owner?'<span class="tag-test">test cart</span>':''}${s.user?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}</h1><div style="margin-top:8px"><span class="chip ${s.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(s.type)}</span>${statusChip(s.id)}<span style="font-size:12px;color:var(--muted)">${esc(s.area)}${ig?' &middot; @'+esc(ig):''}</span></div></div>`;
+  h+=`<div class="ident"><h1>${esc(s.name)}${s.owner&&!s.pub?'<span class="tag-test">test cart</span>':''}${s.pub?'<span class="chip c-open" style="margin-left:6px;font-size:11px">Owner verified</span>':''}${s.user&&!s.pub?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}</h1><div style="margin-top:8px"><span class="chip ${s.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(s.type)}</span>${statusChip(s.id)}<span style="font-size:12px;color:var(--muted)">${esc(s.area)}${ig?' &middot; @'+esc(ig):''}</span></div></div>`;
   if(owner)return h+ownerTools(s)+`<div class="sec" id="oacct"><h3>Account</h3><button class="btn alt" data-view="customer">View as a customer</button> <button class="btn alt" data-osignout="1">Sign out</button></div>`+ownerBar();
   h+=s.lat!=null?`<a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11l18-8-8 18-2-8z"/></svg>Get directions</a>`:`<div class="twin"><button data-pinit="${s.id}" style="flex:1">No pin yet. Drop the pin</button></div>`;
   h+=`<div class="twin"><button class="${isSaved(s.id)?'on':''}" data-save="${s.id}">${isSaved(s.id)?'&#9829; Saved':'&#9825; Save'}</button><button data-share="${s.id}">Share</button></div>`;
@@ -898,18 +937,22 @@ function notifyView(){
 function ownersView(){
   const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
   let h=topBar('Back')+`<div class="hero"><h1>Owners,<br><em>start here</em></h1><p>Run a coffee cart or shop? Get a free listing that you control.</p></div>
-  <div class="sec"><h3>New here?</h3><button class="btn full" style="margin-top:0" data-oreg="1">Register my cart or shop</button><div style="font-size:13px;color:var(--muted);margin-top:10px;line-height:1.45">Takes about a minute. We check it is really yours, then send you an access code.</div></div>
-  <div class="sec"><h3>Already registered?</h3><button class="btn alt full" style="margin-top:0" data-osignin="1">I have an access code</button></div>`;
+  <div class="sec"><h3>New here?</h3><button class="btn full" style="margin-top:0" data-oreg="1">Register my cart or shop</button><div style="font-size:13px;color:var(--muted);margin-top:10px;line-height:1.45">Takes about a minute. You choose a PIN, we check it is really yours, then you sign in.</div></div>
+  <div class="sec"><h3>Already registered?</h3><button class="btn alt full" style="margin-top:0" data-osignin="1">Sign in</button></div>`;
   if(mine.length)h+=`<div class="sec"><h3>You are signed in</h3><div style="display:flex;gap:8px;flex-wrap:wrap">${mine.map(x=>`<button class="btn" data-owner="${x.id}">Open ${esc(x.name)}</button>`).join('')}${state.admin?'':'<button class="btn alt" data-osignout="1">Sign out</button>'}</div></div>`;
   h+=`<div class="sec"><h3>What owners can do</h3><div style="font-size:14px;line-height:1.8;color:var(--text)">Say when you are open<br>Post today's special<br>Upload your menu and photos<br>Choose the cover photo people see first</div></div><div style="height:40px"></div>`;
   return h;
 }
+function sres(q){q=String(q||'').trim().toLowerCase();if(q.length<2)return '';const m=vis().filter(x=>x.pub&&x.name.toLowerCase().indexOf(q)>-1).slice(0,6);if(!m.length)return '<div style="font-size:13px;color:var(--muted);margin-top:10px">No approved place with that name yet. Use <b>Check if I am approved</b> on the phone you registered with.</div>';return '<div style="margin-top:10px">'+m.map(x=>`<button class="item" data-spick="${x.id}"><span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:500">${esc(x.name)}</span><br><span style="font-size:12px;color:var(--muted)">${esc(x.area)}</span></span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`).join('')+'</div>'}
 function signinView(){
-  return topBar('Back')+`<div class="hero"><h1>Owner<br><em>sign in</em></h1><p>Type or paste the access code we sent you.</p></div>
-  <div class="sec"><h3>Access code</h3><input class="in" style="font-size:18px;letter-spacing:1px" data-oc="1" value="${esc(state.oc)}" placeholder="xxxxx-xxxxx" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"/>
-  <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4">It signs you in by itself once the whole code is in.</div>
-  <button class="btn full" style="margin-top:12px" data-osubmit="1">Sign in</button></div>
-  <div class="sec"><h3>No code yet?</h3><button class="btn alt" style="margin-top:0" data-oreg="1">Register my cart or shop</button></div>`;
+  const so=state.so||(state.so={q:'',pid:null,pin:''}),sp=so.pid?spot(so.pid):null;
+  let h=topBar('Back')+`<div class="hero"><h1>Owner<br><em>sign in</em></h1><p>Find your place and type your PIN.</p></div>`;
+  h+=`<div class="sec"><h3>Your place</h3>`+(sp?`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-size:16px;font-weight:500">${esc(sp.name)}</div><div style="font-size:12px;color:var(--muted)">${esc(sp.area)}</div></div><button class="clr" data-schange="1">Change</button></div>`:`<input class="in" style="font-size:16px" data-sq="1" value="${esc(so.q)}" placeholder="Start typing the name" autocomplete="off"/><div id="sres">${sres(so.q)}</div>`)+`</div>
+  <div class="sec"><h3>Your PIN</h3><input class="in" type="password" style="font-size:18px" data-opin="1" value="${esc(so.pin)}" placeholder="Your PIN" autocapitalize="none" autocomplete="current-password"/><button class="btn full" style="margin-top:12px" data-opinsubmit="1">Sign in</button>
+  <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4">Forgot your PIN? Message Nardus on WhatsApp.</div></div>
+  <div class="sec"><h3>Not registered yet?</h3><button class="btn alt" style="margin-top:0" data-oreg="1">Register my cart or shop</button></div>
+  <div class="sec"><h3>Have a test access code?</h3><input class="in" style="font-size:18px;letter-spacing:1px" data-oc="1" value="${esc(state.oc)}" placeholder="xxxxx-xxxxx" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"/><button class="btn alt full" style="margin-top:12px" data-osubmit="1">Use test code</button></div>`;
+  return h;
 }
 function stepDots(n){return `<div style="display:flex;gap:6px;align-items:center;margin:4px 20px 0;font-size:12px;color:var(--muted)">${[1,2,3].map(i=>`<span style="width:${i===n?22:8}px;height:8px;border-radius:4px;background:${i<=n?'var(--green)':'var(--border)'}"></span>`).join('')}<span style="margin-left:6px">Step ${n} of 3</span></div>`}
 function rres(q){
@@ -937,6 +980,7 @@ function claimView(){
     <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px">You are registering</div><div style="font-size:16px;font-weight:500;margin-top:2px">${esc(s.name)}</div><div style="font-size:12px;color:var(--muted)">${esc(s.area)}</div></div><button class="clr" data-rback="1">Change</button></div></div>
     <div class="sec"><label style="margin-top:0">Your name</label><input class="in" data-rf="name" value="${esc(g.name)}" placeholder="Your name" autocomplete="name"/>
     <label>WhatsApp number or email</label><input class="in" data-rf="contact" value="${esc(g.contact)}" placeholder="082 123 4567 or name@example.com" autocomplete="off"/>
+    <label>Choose a PIN (at least 6 characters)</label><input class="in" data-rf="pin" type="password" value="${esc(g.pin||'')}" placeholder="You will use this to sign in" autocomplete="new-password" autocapitalize="none"/><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">Pick something you will remember. Do not share it.</div>
     <label>I am the</label><div class="roasts">${['Owner','Manager','Staff'].map(r=>`<button class="rb${g.role===r?' on':''}" data-rrole="${r}">${r}</button>`).join('')}</div>
     <div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4">We only use this to contact you about your listing.</div></div>
     <div style="padding:16px 20px 40px"><button class="btn full" data-rsubmit="1">Send my registration</button></div>`;
@@ -946,8 +990,8 @@ function claimView(){
     const wa=REG_WHATSAPP?`https://wa.me/${REG_WHATSAPP}?text=${enc}`:`https://wa.me/?text=${enc}`;
     return h+`<div class="hero"><h1>You are<br><em>registered</em></h1><p>One last tap: send us your request so we can check it.</p></div>${stepDots(3)}
     <div class="sec"><h3>Send your request</h3><a class="btn full" style="margin-top:0" href="${wa}" target="_blank" rel="noopener">Send on WhatsApp</a>${REG_EMAIL?`<a class="btn alt full" style="margin-top:8px" href="mailto:${esc(REG_EMAIL)}?subject=${encodeURIComponent('LekkeBru owner registration')}&body=${enc}">Send by email</a>`:''}<button class="btn alt full" style="margin-top:8px" data-rshare="1">Share another way</button>${REG_WHATSAPP?'':'<div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4">Choose LekkeBru in your contacts when WhatsApp opens.</div>'}</div>
-    <div class="sec"><h3>What happens next</h3><div style="font-size:14px;line-height:1.7"><b>1.</b> We check it is really your place.<br><b>2.</b> We send you an access code or a link.<br><b>3.</b> Open it and you are in your owner view.</div></div>
-    <div class="sec"><h3>Already have your code?</h3><button class="btn" style="margin-top:0" data-osignin="1">Sign in</button></div>
+    <div class="sec"><h3>What happens next</h3><div style="font-size:14px;line-height:1.7"><b>1.</b> We check it is really your place.<br><b>2.</b> We approve you and WhatsApp you.<br><b>3.</b> Sign in with your PIN and run your page.</div><button class="btn" data-ocheck="1">Check if I am approved</button></div>
+    
     <div style="padding:16px 20px 40px"><button class="btn alt full" data-back="1">Done</button></div>`;
   }
   state.page=null;return home();
@@ -1083,10 +1127,10 @@ function exportAll(){
 function shrink(file,max,q){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 function openDetail(id,view,tab){state.detail=id;state.view=view||'customer';state.dtab=tab||'about';state.mainIdx=0;{const sp0=spot(id),ev0=sp0?lastEvent(id,TICKER_MS):null;if(ev0&&ev0.has_photo){const n0=galleryItems(sp0).length;if(n0>1)state.mainIdx=n0-1}}state.tags='';state.hf='';initDraft(id);window.scrollTo(0,0);render()}
 
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   if(state.qOpen&&!e.target.closest('.searchwrap'))closeSearch();
   if(e.target.closest('.wm')){const now=Date.now();wmTaps=wmTaps.filter(t=>now-t<4000);wmTaps.push(now);if(wmTaps.length>=5){wmTaps=[];askAdmin()}return}
-  const t=e.target.closest('[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-nav],[data-save],[data-areapick],[data-install],[data-noinst],[data-chip],[data-share],[data-onav],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
+  const t=e.target.closest('[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-ocheck],[data-opinsubmit],[data-spick],[data-schange],[data-nav],[data-save],[data-areapick],[data-install],[data-noinst],[data-chip],[data-share],[data-onav],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
   if(!t)return;
   const d=t.dataset,id=state.detail;
   if(d.nav){state.tab=d.nav;state.detail=null;state.page=null;window.scrollTo(0,0);render()}
@@ -1115,7 +1159,7 @@ document.addEventListener('click',e=>{
   else if(d.pinit){state.pid=d.pinit;state.pn={lat:null,lng:null,locText:''};state.page='pin';window.scrollTo(0,0);render()}
   else if(d.pingps!==undefined)useGPS('pn');
   else if(d.savepin!==undefined){const sp=spot(state.pid),p=state.pn;if(p.lat==null){toast('Set the location first');return}sp.lat=p.lat;sp.lng=p.lng;pins[sp.id]={lat:p.lat,lng:p.lng};savePins();state.page=null;state.detail=null;selectSpot(sp.id);toast('Pinned. Thanks!')}
-  else if(d.lock!==undefined){state.admin=false;try{localStorage.removeItem(AKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!canOwner(state.sel))state.sel=null;render();toast('Admin locked')}
+  else if(d.lock!==undefined){state.admin=false;try{localStorage.removeItem(AKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!spot(state.detail).pub&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!spot(state.sel).pub&&!canOwner(state.sel))state.sel=null;render();toast('Admin locked')}
   else if(d.savehandle){const v=String(state.hf||'').trim().replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');if(!v){toast('Type a handle first');return}hnd[d.savehandle]=hnd[d.savehandle]||{};hnd[d.savehandle].ig=v;saveHnd();state.hf='';render();toast('Handle saved');shareHandle(d.savehandle,v).then(ok=>{if(ok){hnd[d.savehandle].sent=true;saveHnd();render()}})}
   else if(d.tagshare){const sp=spot(d.tagshare),tg=state.tags.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6),ig=igOf(sp);shareText((tg.length?'I tagged '+tg.join(', ')+' at ':'Look what I found: ')+sp.name+(ig?' (@'+ig+')':'')+' on LekkeBru, a new app for finding great coffee around Strand, Gordon\'s Bay and Somerset West. See it here: '+spotLink(sp))}
   else if(d.rmvph!==undefined){const arr=vph[id]||[];arr.splice(parseInt(d.rmvph,10),1);saveVph();state.mainIdx=0;render()}
@@ -1134,16 +1178,20 @@ document.addEventListener('click',e=>{
   else if(d.evpick){const sp=spot(d.evpick);if(!sp)return;state.page=null;openDetail(d.evpick,'customer','about')}
   else if(d.sendcontrib){sendContrib(d.sendcontrib==='all'?null:d.sendcontrib)}
   else if(d.owners!==undefined){state.page='owners';window.scrollTo(0,0);render()}
-  else if(d.oreg!==undefined){state.rg={step:1,q:'',pid:null,name:'',role:'Owner',contact:''};state.page='claim';window.scrollTo(0,0);render()}
+  else if(d.oreg!==undefined){state.rg={step:1,q:'',pid:null,name:'',role:'Owner',contact:'',pin:''};state.page='claim';window.scrollTo(0,0);render()}
   else if(d.claim){state.rg={step:2,q:'',pid:d.claim,name:'',role:'Owner',contact:''};state.page='claim';window.scrollTo(0,0);render()}
   else if(d.rpick){state.rg.pid=d.rpick;state.rg.step=2;window.scrollTo(0,0);render()}
   else if(d.rback!==undefined){state.rg.step=Math.max(1,state.rg.step-1);window.scrollTo(0,0);render()}
   else if(d.rrole){state.rg.role=d.rrole;render()}
-  else if(d.rsubmit!==undefined){const g=state.rg;if(!g.name.trim()){toast('Add your name');return}if(!g.contact.trim()){toast('Add your WhatsApp number or email');return}const sp=spot(g.pid);claims.push({spotId:sp.id,spot:sp.name,name:g.name.trim(),role:g.role,contact:g.contact.trim(),at:Date.now()});saveClaims();g.step=3;window.scrollTo(0,0);render()}
+  else if(d.rsubmit!==undefined){const g=state.rg;if(!g.name.trim()){toast('Add your name');return}if(!g.contact.trim()){toast('Add your WhatsApp number or email');return}if(!g.pin||g.pin.length<6){toast('Your PIN needs at least 6 characters');return}if(!sbOn()){toast('You need an internet connection to register');return}const sp=spot(g.pid);let res='';try{const r=await fetch(sbBase()+'/rest/v1/rpc/register_owner',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({p_spot:sp.id,p_name:g.name.trim(),p_contact:g.contact.trim(),p_role:g.role,p_pin:g.pin})});if(r.ok)res=await r.json();else{toast('Could not register right now. Try again');return}}catch(e){toast('No connection. Try again');return}if(res==='taken'){toast('Someone already registered this place. Message Nardus on WhatsApp.');return}if(res==='shortpin'){toast('Your PIN needs at least 6 characters');return}if(res!=='pending'){toast('Could not register. Check your details');return}claims.push({spotId:sp.id,spot:sp.name,name:g.name.trim(),role:g.role,contact:g.contact.trim(),pin:g.pin,at:Date.now()});saveClaims();g.step=3;window.scrollTo(0,0);render()}
+  else if(d.ocheck!==undefined){const g=state.rg;if(g&&g.pid&&g.pin)pinLogin(g.pid,g.pin);else{const cl=claims[claims.length-1];if(cl&&cl.pin)pinLogin(cl.spotId,cl.pin)}}
+  else if(d.opinsubmit!==undefined){const sid=state.so&&state.so.pid;if(!sid){toast('Pick your place first');return}if(!state.so.pin){toast('Type your PIN');return}pinLogin(sid,state.so.pin)}
+  else if(d.spick!==undefined){state.so.pid=d.spick;render()}
+  else if(d.schange!==undefined){state.so.pid=null;render()}
   else if(d.rshare!==undefined){shareText(regMsg())}
-  else if(d.osignin!==undefined){state.page='osignin';state.oc='';window.scrollTo(0,0);render()}
+  else if(d.osignin!==undefined){state.page='osignin';state.oc='';state.so={q:'',pid:null,pin:''};window.scrollTo(0,0);render()}
   else if(d.osubmit!==undefined){ownerLogin()}
-  else if(d.osignout!==undefined){state.owned=[];try{localStorage.removeItem(OKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!canOwner(state.sel))state.sel=null;state.page=null;render();toast('Signed out')}
+  else if(d.osignout!==undefined){state.owned=[];try{localStorage.removeItem(OKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!spot(state.detail).pub&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!spot(state.sel).pub&&!canOwner(state.sel))state.sel=null;state.page=null;render();toast('Signed out')}
   else if(d.area){state.geoView=null;lastFit=null;state.area=d.area;state.areaChosen=true;state.sel=null;try{localStorage.setItem('lekkebru:area',d.area)}catch(e){}render()}
   else if(d.sarea){goArea(d.sarea)}
   else if(d.spick){selectSpot(d.spick)}
@@ -1184,6 +1232,8 @@ document.addEventListener('input',e=>{
   if(t.dataset.sq!==undefined){state.q=t.value;state.qOpen=true;const el=document.getElementById('sres');if(el)el.innerHTML=searchResults(state.q);const x=document.getElementById('sqx');if(x)x.style.display=state.q?'block':'none'}
   if(t.dataset.oc!==undefined){state.oc=t.value;if(t.value.toLowerCase().replace(/[^a-z0-9]/g,'').length>=10&&!state.logging){state.logging=true;ownerLogin().finally(()=>{state.logging=false})}}
   if(t.dataset.rf!==undefined&&state.rg)state.rg[t.dataset.rf]=t.value;
+  if(t.dataset.sq!==undefined&&state.so){state.so.q=t.value;const el=document.getElementById('sres');if(el)el.innerHTML=sres(t.value)}
+  if(t.dataset.opin!==undefined&&state.so){state.so.pin=t.value}
   if(t.dataset.rq!==undefined&&state.rg){state.rg.q=t.value;const el=document.getElementById('rres');if(el)el.innerHTML=rres(t.value)}
   if(t.dataset.nval!==undefined){const k=state.pid;cts[k]=cts[k]||{kind:'whatsapp',val:''};cts[k].val=t.value;saveCts()}
   if(t.dataset.vfield){vend(state.detail)[t.dataset.vfield]=t.value;save()}

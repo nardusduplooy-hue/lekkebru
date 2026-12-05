@@ -1,8 +1,8 @@
 {
   "name": "LekkeBru",
   "short_name": "LekkeBru",
-  "start_url": ".",
-  "scope": ".",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#F7F4EF",
   "theme_color": "#1A1410",
@@ -16,6 +16,15 @@
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "/",
+  "orientation": "portrait",
+  "description": "Find coffee carts and shops near you. See who is open right now."
 }

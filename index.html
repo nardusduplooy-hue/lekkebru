@@ -165,6 +165,7 @@ select.in{appearance:auto}
 body{padding-bottom:78px}
 .tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:440px;background:var(--card);border-top:0.5px solid var(--border);display:flex;justify-content:space-around;padding:6px 6px calc(8px + env(safe-area-inset-bottom));z-index:60}
 .tabbar button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:500;color:var(--muted);padding:6px 2px;border-radius:12px;cursor:pointer;font-family:inherit}
+.chips button.addchip{background:var(--green-l);color:var(--green);border:1.5px solid var(--green);font-weight:700}
 .tabbar button.addtab{color:#fff;background:var(--green);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .tabbar button.on{color:var(--green);background:var(--green-l)}
 .areapill{border:0.5px solid var(--border);background:var(--card);border-radius:20px;padding:6px 12px;font-size:14px;font-weight:500;cursor:pointer;color:var(--text);font-family:inherit;display:inline-flex;align-items:center;gap:4px}
@@ -221,12 +222,12 @@ const SPOTS=[
 {id:'boutique-roastery',name:'The Boutique Roastery',type:'fixed',area:'Strand',lat:-34.095676,lng:18.812742}
 ,{id:'pajamas-and-jam',name:'Pajamas and Jam',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'32 Van Zyl St, Strand',web:'pajamasandjam.com',info:'Quirky eatery in the industrial area between Somerset West and Strand.'}
 ,{id:'oh-hello-coffee-stop',name:'Oh Hello Coffee Stop',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'Strand'}
-,{id:'cape-cafe',name:'Cape Cafe',type:'fixed',area:'Strand',lat:-34.11419,lng:18.82267,src:'web',addr:'Strand'}
+,{id:'cape-cafe',name:'Cape Cafe',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'Strand'}
 ,{id:'old-cape-cafe',name:'Old Cape Cafe',type:'fixed',area:"Gordon's Bay",lat:null,lng:null,src:'web',addr:"Gordon's Bay"}
 ,{id:'schoon-bright-street',name:'SCHOON Bright Street Cafe',type:'fixed',area:'Somerset West',lat:-34.079925,lng:18.84741,src:'web',addr:'3 Bright St, Audas Estate, Somerset West',web:'schoon.co.za'}
-,{id:'babettes-bakery',name:"Babette's Bakery and Eatery",type:'fixed',area:'Somerset West',lat:-34.06941,lng:18.83561,src:'web',addr:'43 Panorama Dr, The Links, Somerset West',web:'babettesbakery.net',info:'Farm-to-table bakery and eatery with a gluten-free focus.'}
+,{id:'babettes-bakery',name:"Babette's Bakery and Eatery",type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'43 Panorama Dr, The Links, Somerset West',web:'babettesbakery.net',info:'Farm-to-table bakery and eatery with a gluten-free focus.'}
 ,{id:'coffee-roasting-company',name:'The Coffee Roasting Company',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Lourensford Wine Estate, Lourensford Rd, Somerset West',web:'coffeecompany.co.za',info:'Family-owned roastery at Lourensford Estate.'}
-,{id:'spoon-bakery',name:'Spoon Bakery and Eatery',type:'fixed',area:'Somerset West',lat:-34.08261,lng:18.851,src:'web',addr:'Shop 7, 1 Drama St, The Avenues, Lionviham, Somerset West',web:'spoonbakery.co.za'}
+,{id:'spoon-bakery',name:'Spoon Bakery and Eatery',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Shop 7, 1 Drama St, The Avenues, Lionviham, Somerset West',web:'spoonbakery.co.za'}
 ,{id:'sage-and-thyme',name:'Sage and Thyme Village Coffee Shop',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Caledon St, Somerset West',web:'sageandthyme.co.za'}
 ,{id:'merkava-roastery',name:'Merkava Coffee Roastery',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'63 Caledon St, Lionviham, Somerset West',web:'merkavacoffee.co.za'}
 ,{id:'merkava-skatepark',name:'Merkava Coffee at the Skatepark',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Cnr Lourensford Rd and Hillcrest Rd, Somerset West',web:'merkavacoffee.co.za'}
@@ -656,7 +657,7 @@ function exploreView(){
   const F=[['all','All'],['open','Open now'],['mobile','Caravans'],['fixed','Shops']];
   let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">Where's the lekker coffee, <em>bru?</em></h1></div>${searchBox()}${locBanner()}${geoCard()}${farCard()}
   <button class="bigbtn" data-locate="1">${pinSVG()}Near me</button>
-  <div class="chips">${F.map(c=>`<button class="${state.filter===c[0]?'on':''}" data-chip="${c[0]}">${c[1]}</button>`).join('')}<button data-nav="saved">&#9825; Saved${saved.length?' ('+saved.length+')':''}</button></div>${tickerHTML()}`;
+  <div class="chips">${F.map((c,i)=>`<button class="${state.filter===c[0]?'on':''}" data-chip="${c[0]}">${c[1]}</button>`+(i===0?`<button class="addchip" data-addspot="1">+ Add a spot</button>`:'')).join('')}<button data-nav="saved">&#9825; Saved${saved.length?' ('+saved.length+')':''}</button></div>${tickerHTML()}`;
   if(state.filter==='all'&&open.length)h+=`<div class="sechead">Open now</div><div style="padding:0 20px">${open.map(spotCard).join('')}</div>`;
   const other=state.filter==='all'?rest:L;
   h+=`<div class="sechead">${state.filter==='open'?'Open now':'Coffee in '+esc(state.area)}</div><div style="padding:0 20px">`;

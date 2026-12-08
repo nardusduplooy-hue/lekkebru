@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#1A1410"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="LekkeBru"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<link rel="apple-touch-icon" href="icon-180.png"/>
+<link rel="icon" type="image/png" href="icon-192.png"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="canonical" href="https://lekkebru.com/"/>
+<meta name="description" content="Find coffee carts and shops near you in South Africa. See who is open right now."/>
+<link rel="stylesheet" href="leaflet/leaflet.css"/>
+<title>LekkeBru</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#F7F4EF;--card:#fff;--text:#1A1410;--muted:#7A6F65;--border:#E8E0D5;--green:#1D6B4B;--green-l:#EAF3DE;--green-d:#27500A;--amber:#BA7517;--amber-l:#FAEEDA}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);max-width:440px;margin:0 auto;min-height:100vh}
+button{font-family:inherit}
+.top{background:var(--card);border-bottom:0.5px solid var(--border);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.wm{font-family:'Syne',sans-serif;font-size:21px;font-weight:800;letter-spacing:-0.5px}
+.wm em{color:var(--green);font-style:normal}
+.back{background:none;border:none;font-size:14px;color:var(--muted);cursor:pointer}
+.hero{padding:20px 20px 6px}
+.hero h1{font-family:'Syne',sans-serif;font-size:25px;font-weight:800;line-height:1.15;letter-spacing:-0.5px}
+.hero h1 em{color:var(--green);font-style:normal}
+.hero p{font-size:13px;color:var(--muted);margin-top:6px}
+.tabs{display:flex;gap:8px;padding:12px 20px 4px}
+.tab{border:0.5px solid var(--border);background:var(--card);color:var(--muted);border-radius:20px;padding:7px 14px;font-size:13px;cursor:pointer}
+.tab.on{background:var(--text);color:#fff;border-color:var(--text)}
+.mapwrap{margin:10px 20px 0;background:var(--card);border:0.5px solid var(--border);border-radius:14px;overflow:hidden}
+.mapwrap svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;padding:10px 20px 0;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.prev{margin:12px 20px 0;background:var(--card);border:0.5px solid var(--border);border-radius:14px;padding:16px;color:var(--muted);font-size:13px;text-align:center}
+.prev2{scroll-margin-top:70px;scroll-margin-bottom:16px;margin:12px 20px 0;background:var(--card);border:0.5px solid var(--border);border-radius:14px;padding:12px}
+.thumb{width:84px;height:84px;border-radius:10px;object-fit:cover;background:#D4E8DC;flex-shrink:0}
+.pv-name{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;letter-spacing:-0.2px;line-height:1.2}
+.pv-sub{font-size:12px;color:var(--muted);margin-top:4px}
+.btn{background:var(--text);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:500;cursor:pointer;margin-top:8px}
+.btn.alt{background:var(--card);color:var(--text);border:0.5px solid var(--border)}
+.btn.red{background:#FCEBEB;color:#791F1F;border:0.5px solid #F09595}
+.chip{display:inline-block;font-size:11px;font-weight:500;border-radius:6px;padding:3px 8px;margin-right:6px}
+.c-fixed{background:var(--green-l);color:var(--green-d)}
+.c-mobile{background:var(--amber-l);color:#633806}
+.c-open{background:var(--green-l);color:var(--green-d)}
+.c-open::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#1D9E75;margin-right:6px;vertical-align:1px;animation:blinkdot 1s ease-in-out infinite}
+@keyframes blinkdot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.25;transform:scale(0.7)}}
+.c-closed{background:#FCEBEB;color:#791F1F}
+.score{font-family:'Syne',sans-serif;font-weight:800;color:var(--green)}
+.list{padding:14px 20px 0}
+.list h2{font-family:'Syne',sans-serif;font-size:16px;margin-bottom:8px}
+.item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:0.5px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;color:var(--text)}
+.item.sel{border:1.5px solid var(--text)}
+.num{flex:0 0 24px;height:24px;border-radius:50%;color:#fff;font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center}
+.foot{padding:16px 20px 40px;font-size:12px;color:var(--muted)}
+.photo{width:100%;height:240px;object-fit:cover;background:#D4E8DC;display:block}
+.ident{background:var(--card);padding:16px 20px;border-bottom:0.5px solid var(--border)}
+.ident h1{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;letter-spacing:-0.5px;line-height:1.15}
+.big{font-family:'Syne',sans-serif;font-size:34px;font-weight:800;color:var(--green);line-height:1;text-align:right}
+.sec{background:var(--card);border:0.5px solid var(--border);border-radius:14px;margin:12px 20px 0;padding:14px 16px}
+.sec h3{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px}
+.sp{background:var(--amber-l);border:0.5px solid #FAC775;border-radius:14px;margin:12px 20px 0;padding:14px 16px}
+.sp .eb{font-size:10px;font-weight:500;color:var(--amber);letter-spacing:0.5px;text-transform:uppercase;margin-bottom:4px}
+.sp .tt{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:#633806}
+.sp .ds{font-size:13px;color:#854F0B;margin-top:3px;line-height:1.4}
+.sp .un{font-size:12px;color:#BA7517;margin-top:6px}
+.spec-strip{background:var(--amber-l);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13px;color:#633806}
+.rate{padding:8px 0;border-bottom:0.5px solid var(--border)}
+.rate:last-child{border-bottom:none}
+.rate-top{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.rate-val{font-family:'Syne',sans-serif;font-weight:800;font-size:17px}
+.demo-tag{font-size:10px;background:var(--amber-l);color:#633806;border-radius:4px;padding:2px 6px;margin-left:4px}
+.tag-test{font-size:10px;font-weight:500;border:1px dashed var(--amber);color:#633806;border-radius:4px;padding:1px 6px;margin-left:6px}
+input[type=range]{width:100%;accent-color:var(--green);margin-top:4px}
+.clr{background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;padding:2px 0}
+.roasts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.rb{border:0.5px solid var(--border);background:var(--card);border-radius:20px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--text)}
+.rb.on{background:var(--text);color:#fff;border-color:var(--text)}
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}
+.in{width:100%;border:0.5px solid var(--border);border-radius:8px;padding:10px 12px;font-family:inherit;font-size:14px;background:var(--bg);color:var(--text)}
+textarea.in{resize:vertical;min-height:64px}
+.dir{display:block;text-align:center;text-decoration:none;background:var(--text);color:#fff;border-radius:12px;padding:14px;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;margin:12px 20px 0}
+.note{font-size:12px;color:var(--muted);margin:10px 20px 0;line-height:1.4}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:99}
+.brow{display:flex;align-items:center;gap:8px;font-size:12px;margin-top:6px}
+.brow .l{width:96px;color:var(--muted)}
+.bar{flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green)}
+.brow b{width:26px;text-align:right;font-family:'Syne',sans-serif}
+.blurb{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.4}
+.seg{display:flex;margin:12px 20px 0;background:#E8E0D5;border-radius:10px;padding:3px}
+.seg button{flex:1;border:none;background:none;padding:9px;border-radius:8px;font-size:13px;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--card);color:var(--text);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tg{border:0.5px solid var(--border);background:var(--card);border-radius:10px;padding:18px 8px;font-size:15px;font-weight:500;cursor:pointer;color:var(--muted)}
+.tg.on-open{background:var(--green-l);border-color:#97C459;color:var(--green-d)}
+.tg.on-closed{background:#FCEBEB;border-color:#F09595;color:#791F1F}
+.thumbs{display:flex;gap:6px;padding:8px 20px 0;overflow-x:auto}
+.th{width:64px;height:64px;object-fit:cover;border-radius:8px;border:2px solid transparent;cursor:pointer;flex-shrink:0}
+.th.on{border-color:var(--text)}
+.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.tile{position:relative;width:88px;height:88px}
+.tile img{width:100%;height:100%;object-fit:cover;border-radius:10px;border:0.5px solid var(--border)}
+.x{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;border:none;background:var(--text);color:#fff;font-size:13px;line-height:1;cursor:pointer}
+.file{display:inline-block;background:var(--text);color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:500;cursor:pointer;margin-top:4px}
+.file input{display:none}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:0.5px solid var(--border);font-size:14px}
+.mrow:last-child{border-bottom:none}
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.tilew{width:96px}.cov{font-size:12px;font-weight:500;color:var(--green-d);background:var(--green-l);border-radius:6px;text-align:center;padding:3px;margin-top:6px;width:88px}.mk{width:88px;margin-top:6px;border:0.5px solid var(--border);background:var(--card);border-radius:6px;font-size:12px;padding:5px 4px;cursor:pointer;color:var(--text)}
+.ph{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:#D4E8DC;color:#3B6D11;font-size:13px}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tab{white-space:nowrap;flex-shrink:0}
+a.btn{display:inline-block;text-decoration:none}
+.btn.full{display:block;width:100%;text-align:center;padding:14px}
+.msgbox{background:var(--bg);border:0.5px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;margin:10px 0;white-space:pre-wrap;word-break:break-word}
+select.in{appearance:auto}
+.pill{border:0.5px solid var(--border);background:var(--card);border-radius:20px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--text);margin-left:8px}
+.leaflet-container{background:#E6EDF0;font-family:'DM Sans',sans-serif}
+.lmapbox{height:clamp(250px,38vh,330px);width:100%}
+.cupwrap{background:none;border:none}
+.cupm{position:relative;width:40px;height:46px}
+.cupm svg{width:40px;height:46px;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.cupm.sel svg{transform:scale(1.3);transform-origin:50% 92%}
+.lmapbox.zs .cupm svg{transform:scale(.58);transform-origin:50% 91%}
+.lmapbox.zm .cupm svg{transform:scale(.78);transform-origin:50% 91%}
+.lmapbox.zs .cupm.sel svg{transform:scale(.95)}
+.lmapbox.zm .cupm.sel svg{transform:scale(1.1)}
+.lmapbox.zs .cupm .glow,.lmapbox.zm .cupm .glow{bottom:2px}
+.cupm .glow{position:absolute;left:50%;bottom:0;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:radial-gradient(circle,rgba(46,230,120,.95) 0%,rgba(46,204,113,.6) 45%,rgba(46,204,113,0) 72%);animation:glowflick 1s ease-in-out infinite;pointer-events:none}
+@keyframes glowflick{0%,100%{transform:scale(.8);opacity:1}50%{transform:scale(1.7);opacity:.15}}
+.cupm.live svg{animation:cupflick 1s ease-in-out infinite}
+@keyframes cupflick{0%,100%{filter:drop-shadow(0 0 7px #2ee678) drop-shadow(0 0 2px #2ee678);opacity:1}50%{filter:drop-shadow(0 0 1px #2ee678);opacity:.55}}
+.cupm.unv::before{content:"";position:absolute;left:1px;top:19px;width:38px;height:26px;border:2px dashed rgba(26,20,16,.5);border-radius:50%}
+.steam path{fill:none;stroke:#7A6F65;stroke-width:2.4;stroke-linecap:round;opacity:0;transform-box:fill-box;transform-origin:center}
+.live .steam path{animation:steam 1.6s ease-in-out infinite}
+.live .steam path:nth-child(2){animation-delay:.5s}
+.live .steam path:nth-child(3){animation-delay:1s}
+@keyframes steam{0%{opacity:0;transform:translateY(4px)}35%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+.cuptip{font-weight:500;font-size:12px;border-radius:6px}
+.cupi{flex:0 0 30px;width:30px;height:34px;display:block}
+.cupi svg{width:30px;height:34px;display:block}
+.lgi{display:inline-flex;align-items:center;gap:4px}
+.lgi svg{width:16px;height:18px}
+.lgi i{display:inline-block;width:14px;height:10px;border:1.5px dashed #1A1410;border-radius:50%}
+.selx{float:right;background:none;border:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;padding:0 4px}
+.searchwrap{margin:10px 20px 0;position:relative}
+.sbox{display:flex;align-items:center;gap:8px;background:var(--card);border:0.5px solid var(--border);border-radius:12px;padding:0 6px 0 12px}
+.sbox svg{flex:0 0 18px;color:var(--muted)}
+.sbox input{border:none;background:transparent;flex:1;min-width:0;padding:12px 0;font-size:15px;outline:none;color:var(--text);font-family:inherit}
+.sbox .sx{background:none;border:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;padding:6px 10px;display:none}
+.sres{position:absolute;left:0;right:0;top:100%;z-index:1200;background:var(--card);border:0.5px solid var(--border);border-radius:12px;margin-top:6px;max-height:55vh;overflow:auto;box-shadow:0 10px 28px rgba(0,0,0,.16)}
+.sres:empty{display:none}
+.sh{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:10px 14px 4px}
+.sr{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:11px 14px;border:none;border-top:0.5px solid var(--border);background:none;text-align:left;font-size:14px;cursor:pointer;color:var(--text);font-family:inherit}
+.sr small{color:var(--muted);font-size:12px;white-space:nowrap}
+.file.alt{background:var(--card);color:var(--text);border:0.5px solid var(--border)}
+.badge-q{background:#9A8F84}
+.chipx{display:inline-block;font-size:11px;border:1px dashed var(--amber);color:#633806;border-radius:6px;padding:2px 7px;margin-right:6px}
+.ok{font-size:12px;color:var(--green-d);margin-top:6px}
+body{padding-bottom:78px}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:440px;background:var(--card);border-top:0.5px solid var(--border);display:flex;justify-content:space-around;padding:6px 6px calc(8px + env(safe-area-inset-bottom));z-index:60}
+.tabbar button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:500;color:var(--muted);padding:6px 2px;border-radius:12px;cursor:pointer;font-family:inherit}
+.tabbar button.addtab{color:#fff;background:var(--green);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.tabbar button.on{color:var(--green);background:var(--green-l)}
+.areapill{border:0.5px solid var(--border);background:var(--card);border-radius:20px;padding:6px 12px;font-size:14px;font-weight:500;cursor:pointer;color:var(--text);font-family:inherit;display:inline-flex;align-items:center;gap:4px}
+.chips{display:flex;gap:8px;padding:10px 20px 0;overflow-x:auto}
+.chips button{border:1px solid var(--border);background:var(--card);border-radius:20px;padding:8px 16px;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;color:var(--text);white-space:nowrap}
+.chips button.on{background:var(--green);border-color:var(--green);color:#fff}
+.bigbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 40px);margin:10px 20px 0;background:var(--green);color:#fff;border:0;border-radius:12px;padding:13px;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none}
+.card2{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:0.5px solid var(--border);border-radius:14px;padding:10px;margin-bottom:8px;position:relative;cursor:pointer;font-family:inherit;color:var(--text)}
+.card2 .thumb{width:76px;height:76px;border-radius:10px;object-fit:cover;flex:none}
+.card2 .thumb.ph{display:flex;align-items:center;justify-content:center;background:var(--green-l)}
+.heart{border:0;background:none;padding:8px;cursor:pointer;color:var(--muted);flex:none}
+.heart.on{color:#C0392B}
+.sechead{font-family:'Syne',sans-serif;font-weight:800;font-size:18px;margin:16px 20px 8px}
+.dirbtn{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 20px 0;background:var(--green);color:#fff;text-decoration:none;border-radius:12px;padding:15px;font-family:'Syne',sans-serif;font-weight:800;font-size:16px}
+.twin{display:flex;gap:10px;margin:10px 20px 0}
+.twin button{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;color:var(--text)}
+.twin button.on{color:#C0392B;border-color:#C0392B}
+.been{margin:14px 20px 0;background:#F1EBDF;border-radius:14px;padding:14px}
+.been h3{font-family:'Syne',sans-serif;font-weight:800;font-size:17px;margin-bottom:10px}
+.been .two{display:flex;gap:8px}
+.been .two>*{flex:1;text-align:center;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 6px;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;color:var(--green)}
+.instbox{margin:12px 20px 0;background:var(--green-l);border:1px solid #97C459;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.45}
+.morerow{display:flex;align-items:center;justify-content:space-between;width:calc(100% - 40px);margin:8px 20px 0;background:var(--card);border:0.5px solid var(--border);border-radius:14px;padding:15px;font-size:15px;font-weight:500;cursor:pointer;font-family:inherit;color:var(--text);text-align:left}
+.morerow small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+</style>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script><script defer src="/_vercel/insights/script.js"></script></head>
+<body>
+<div id="app"></div>
+<script src="leaflet/leaflet.js"></script>
+<script>
+const SPOTS=[
+{id:'on-the-go',name:'On the Go (name to confirm)',type:'fixed',area:"Gordon's Bay",lat:-34.157703,lng:18.868187},
+{id:'bootlegger',name:'Bootlegger',type:'fixed',area:"Gordon's Bay",lat:-34.156887,lng:18.867874},
+{id:'bean-and-barrel',name:'Bean and Barrel',type:'fixed',area:"Gordon's Bay",lat:-34.160519,lng:18.868179},
+{id:'curbside-coffee',name:'Curbside Coffee',type:'mobile',area:"Gordon's Bay",lat:-34.168983,lng:18.850061},
+{id:'atma-villa',name:'Atma Villa',type:'mobile',area:'Clarence Drive',lat:-34.175018,lng:18.834579,note:'Roasts its own coffee, serves cold press, and runs out of a 1975 combi.',pics:['photos/atma-villa.jpg','photos/atma-villa-2.jpg','photos/atma-villa-3.jpg']},
+{id:'pitstop',name:'Pitstop',type:'fixed',area:'Clarence Drive',lat:-34.191711,lng:18.819958,pics:['photos/pitstop.jpg','photos/pitstop-2.jpg']},
+{id:'osteria',name:'Osteria',type:'fixed',area:'Somerset West',lat:-34.108017,lng:18.881445,pics:['photos/osteria.jpg','photos/osteria-2.jpg']},
+{id:'unnamed-cafe-parking',name:'Unnamed cafe (name needed)',type:'fixed',area:'Strand',lat:-34.119392,lng:18.829510},
+{id:'merkava-coffee',name:'Merkava Coffee',type:'fixed',area:'Strand',lat:-34.117317,lng:18.827194},
+{id:'plato-coffee',name:'Plato Coffee',type:'fixed',area:'Strand',lat:-34.117477,lng:18.827805},
+{id:'seattle-coffee-co',name:'Seattle Coffee Co',type:'fixed',area:'Strand',lat:-34.117237,lng:18.825878},
+{id:'belgian-waffle-house',name:'The Belgian Waffle House',type:'fixed',area:'Strand',lat:-34.117134,lng:18.825699},
+{id:'vida-e-caffe',name:'Vida e Caffe',type:'fixed',area:'Strand',lat:-34.117134,lng:18.825699},
+{id:'coffee-shop-106-grasse',name:'Coffee shop at 106 Grasse',type:'fixed',area:'Strand',lat:-34.115990,lng:18.823994},
+{id:'narries-brew',name:"Narrie's Brew",type:'mobile',area:'Strand',lat:-34.110000,lng:18.820500,owner:true},
+{id:'jannes-dark-coffee',name:"Jannes' Dark Coffee",type:'mobile',area:'Strand',lat:-34.113000,lng:18.822300,owner:true},
+{id:'jackies-coffee-parlor',name:"Jackie's Coffee Parlor",type:'fixed',area:'Strand',lat:-34.107500,lng:18.819100,owner:true},
+{id:'chilli-bean-co',name:'Chilli Bean Co',type:'fixed',area:'Strand',lat:-34.106163,lng:18.818331},
+{id:'colourful-trailer',name:'Atma Coffee Strand Beach',type:'mobile',area:'Strand',lat:-34.105183,lng:18.817688},
+{id:'glass-building-cafe',name:'Bootlegger Beach Road',type:'fixed',area:'Strand',lat:-34.104649,lng:18.817331},
+{id:'black-trailer',name:'Bean Spoiled Coffee Strand',type:'mobile',area:'Strand',lat:-34.104912,lng:18.817329},
+{id:'blue-kiosk',name:'Merkava Strand Beach',type:'mobile',area:'Strand',lat:-34.104176,lng:18.816929,note:'Beach kiosk near the waterpark.'},
+{id:'boutique-roastery',name:'The Boutique Roastery',type:'fixed',area:'Strand',lat:-34.095676,lng:18.812742}
+,{id:'pajamas-and-jam',name:'Pajamas and Jam',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'32 Van Zyl St, Strand',web:'pajamasandjam.com',info:'Quirky eatery in the industrial area between Somerset West and Strand.'}
+,{id:'oh-hello-coffee-stop',name:'Oh Hello Coffee Stop',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'Strand'}
+,{id:'cape-cafe',name:'Cape Cafe',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'Strand'}
+,{id:'old-cape-cafe',name:'Old Cape Cafe',type:'fixed',area:"Gordon's Bay",lat:null,lng:null,src:'web',addr:"Gordon's Bay"}
+,{id:'schoon-bright-street',name:'SCHOON Bright Street Cafe',type:'fixed',area:'Somerset West',lat:-34.079925,lng:18.84741,src:'web',addr:'3 Bright St, Audas Estate, Somerset West',web:'schoon.co.za'}
+,{id:'babettes-bakery',name:"Babette's Bakery and Eatery",type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'43 Panorama Dr, The Links, Somerset West',web:'babettesbakery.net',info:'Farm-to-table bakery and eatery with a gluten-free focus.'}
+,{id:'coffee-roasting-company',name:'The Coffee Roasting Company',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Lourensford Wine Estate, Lourensford Rd, Somerset West',web:'coffeecompany.co.za',info:'Family-owned roastery at Lourensford Estate.'}
+,{id:'spoon-bakery',name:'Spoon Bakery and Eatery',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Shop 7, 1 Drama St, The Avenues, Lionviham, Somerset West',web:'spoonbakery.co.za'}
+,{id:'sage-and-thyme',name:'Sage and Thyme Village Coffee Shop',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Caledon St, Somerset West',web:'sageandthyme.co.za'}
+,{id:'merkava-roastery',name:'Merkava Coffee Roastery',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'63 Caledon St, Lionviham, Somerset West',web:'merkavacoffee.co.za'}
+,{id:'merkava-skatepark',name:'Merkava Coffee at the Skatepark',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Cnr Lourensford Rd and Hillcrest Rd, Somerset West',web:'merkavacoffee.co.za'}
+,{id:'lorenzo-marx-paardevlei',name:'Lorenzo Marx Coffee Bar Paardevlei',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Unit G01, House of Amelie, 14c De Beers Ave, Paardevlei',web:'lorenzomarx.co.za'}
+,{id:'solid-ground-coffee',name:'Solid Ground Coffee Roasters',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'17 Lions Square, Somerset West'}
+,{id:'snobs-coffee',name:'Snobs Coffee',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Somerset West',info:'Describes itself as a solar-powered coffee roastery and lounge.'}
+,{id:'church-street-copper',name:'Church Street Copper Coffee',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Somerset West Night Shelter, Somerset West',info:'Coffee shop run from the Somerset West Night Shelter.'}
+];
+const EXTRA={'blue-kiosk':{web:'merkavacoffee.co.za'},'glass-building-cafe':{web:'ourcafes.bootlegger.coffee',addr:'188 Beach Road, Strand'},'merkava-coffee':{web:'merkavacoffee.co.za'},'belgian-waffle-house':{web:'belgianwafflehouse.co.za',addr:'97 Beach Rd, Strand'},'vida-e-caffe':{web:'vidaecaffe.com'},'osteria':{web:'osteria.co.za'},'curbside-coffee':{web:'curbsidecoffee.co.za'},'bootlegger':{web:'ourcafes.bootlegger.coffee'},'chilli-bean-co':{ig:'chillibeancompany'}};
+SPOTS.forEach(x=>Object.assign(x,EXTRA[x.id]||{}));
+const CATS=[['coffee','Coffee taste'],['view','View'],['social','Social and atmosphere'],['value','Value for money'],['service','Barista engagement and friendliness'],['food','Food and treats'],['comfort','Seating and comfort'],['reliability','Reliability (will they be there?)']];
+const ROASTS=['Light','Medium','Medium-dark','Dark','Not sure'];
+const DEMO={'narries-brew':{coffee:9.0,view:9.0,social:9.0,value:8.5,service:9.5,food:8.0,comfort:7.5,reliability:8.5}};
+function blurb(s){return (s.owner&&!s.pub)?'A fictional test cart. Nothing here is real, it exists so owner tools can be tried out.':s.type==='fixed'?'Good coffee, friendly people and a lekker beachfront setting.':'A friendly pop-up with real beachfront character and a coffee worth stopping for.'}
+const SEED_AREAS=['Strand',"Gordon's Bay",'Clarence Drive','Somerset West'];
+const COASTAL=['Strand',"Gordon's Bay",'Clarence Drive','Sea Point','Green Point','Mouille Point'];
+function areas(){return SEED_AREAS.concat([...new Set(vis().map(s=>s.area))].filter(a=>!SEED_AREAS.includes(a)))}
+const KEY='lekkebru:v1';
+let db={};
+try{db=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){db={}}
+const SKEY='lekkebru:spots',CKEY='lekkebru:contacts',LKEY='lekkebru:claims';
+let cts={},claims=[];
+try{cts=JSON.parse(localStorage.getItem(CKEY)||'{}')}catch(e){cts={}}
+try{claims=JSON.parse(localStorage.getItem(LKEY)||'[]')}catch(e){claims=[]}
+try{JSON.parse(localStorage.getItem(SKEY)||'[]').forEach(x=>{if(x&&x.id&&isFinite(x.lat)&&isFinite(x.lng))SPOTS.push(x)})}catch(e){}
+let saved=[];try{saved=JSON.parse(localStorage.getItem('lekkebru:saved')||'[]')}catch(e){saved=[]}
+function isSaved(id){return saved.indexOf(id)>-1}
+function toggleSave(id){const i=saved.indexOf(id);if(i>-1){saved.splice(i,1);toast('Removed from Saved')}else{saved.push(id);toast('Saved. Find it under Saved')}try{localStorage.setItem('lekkebru:saved',JSON.stringify(saved))}catch(e){}}
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})});
+let deferredInstall=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredInstall=e;try{render()}catch(x){}});
+function isStandalone(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}
+function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+const VKEY='lekkebru:vphotos',HKEY='lekkebru:handles',PKEY='lekkebru:pins',AKEY='lekkebru:admin';
+let vph={},hnd={},pins={};
+try{vph=JSON.parse(localStorage.getItem(VKEY)||'{}')}catch(e){vph={}}
+try{hnd=JSON.parse(localStorage.getItem(HKEY)||'{}')}catch(e){hnd={}}
+try{pins=JSON.parse(localStorage.getItem(PKEY)||'{}')}catch(e){pins={}}
+function saveVph(){try{localStorage.setItem(VKEY,JSON.stringify(vph));return true}catch(e){return false}}
+function saveHnd(){try{localStorage.setItem(HKEY,JSON.stringify(hnd))}catch(e){}}
+function savePins(){try{localStorage.setItem(PKEY,JSON.stringify(pins))}catch(e){}}
+Object.keys(pins).forEach(id=>{const sp=SPOTS.find(x=>x.id===id);if(sp&&sp.lat==null&&pins[id]&&isFinite(pins[id].lat)){sp.lat=pins[id].lat;sp.lng=pins[id].lng}});
+const ADMIN_SALT='214dbe89e9b3bfb54b4eb6425670f0bd',ADMIN_HASH='3da16c329ed0691be345deeff631671320ac2f41615983266478ff55c18cdda9';
+async function verifyCode(code,saltHex,hashHex){try{const norm=String(code).toLowerCase().replace(/[^a-z0-9]/g,'');const salt=Uint8Array.from(saltHex.match(/../g).map(h=>parseInt(h,16)));const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(norm),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('')===hashHex}catch(e){return false}}
+async function checkAdmin(code){return verifyCode(code,ADMIN_SALT,ADMIN_HASH)}
+const OWNERS={'narries-brew':{salt:'cd19c1c5661a0e9d642875cbd03d2814',hash:'e05a87dffa852c932300a51a8a5432d07c43686deaf8734dc8c5ed4407810453'},'jannes-dark-coffee':{salt:'d4f03279532c43b0942ea931026d6a1b',hash:'a74c8cabe861d00aaa6eba1d30253f58eb57ed64bd00310156e3d077dd4dbed5'},'jackies-coffee-parlor':{salt:'da69d6c5854de63a3a1671cc542fec6c',hash:'8a5c4b528dfa9abfdff36af20d47d789d02cacbb65c4f65e0c994c77256c418c'}};
+const OKEY='lekkebru:owned';
+const REG_WHATSAPP='27836678144',REG_EMAIL='';
+function canOwner(id){return state.admin||state.owned.indexOf(id)>-1}
+function vis(){return SPOTS.filter(x=>!x.owner||x.pub||canOwner(x.id))}
+function saveSpots(){try{localStorage.setItem(SKEY,JSON.stringify(SPOTS.filter(x=>x.user&&!x.shared)));return true}catch(e){return false}}
+function saveCts(){try{localStorage.setItem(CKEY,JSON.stringify(cts))}catch(e){}}
+function saveClaims(){try{localStorage.setItem(LKEY,JSON.stringify(claims))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));if(typeof queueVendorPush==='function')queueVendorPush();return true}catch(e){return false}}
+function rec(id){if(!db[id])db[id]={scores:{},roast:'',roaster:'',price:'',notes:''};return db[id]}
+function vend(id){const r=rec(id);if(!r.vendor)r.vendor={open:false,openedAt:null,special:null,about:'',roast:'',beans:'',flat:'',menu:[],menuPhotos:[],photos:[]};return r.vendor}
+function f1(x){return Number(x).toFixed(1)}
+function eff(id,k){const u=rec(id).scores[k];return typeof u==='number'?u:(DEMO[id]?DEMO[id][k]:null)}
+function beanSVG(c){return `<svg viewBox="0 0 16 16" width="15" height="15" style="flex:none" aria-hidden="true"><ellipse cx="8" cy="8" rx="4.4" ry="6.6" transform="rotate(35 8 8)" fill="${c}"/><path d="M5.3 4.3c2.8 1.3 2.2 3.4 3.2 4.6.8 1 1.6 1.6 2.3 2.3" stroke="#F7F4EF" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>`}
+function beans(score){const sc=Number(score);if(!isFinite(sc))return '';const pct=Math.max(0,Math.min(100,sc*10)),row=c=>[0,1,2,3,4].map(()=>beanSVG(c)).join('');return `<span style="position:relative;display:inline-flex;vertical-align:middle;white-space:nowrap" aria-label="${sc.toFixed(1)} out of 10 beans"><span style="display:inline-flex;gap:1px">${row('#D8CFC2')}</span><span style="position:absolute;left:0;top:0;display:inline-flex;gap:1px;overflow:hidden;width:${pct}%">${row('#6B3F1D')}</span></span>`}
+const BC_KEY='lekkebru:bc';let bc={total:0,log:{},day:'',dayN:0};try{bc=Object.assign(bc,JSON.parse(localStorage.getItem(BC_KEY)||'{}'))}catch(e){}
+const BEAN_PTS={add:10,photo:5,rate:3,bought:2,first:5},BEAN_CAP=40,LEVELS=[['Green Bean',0],['Roasted',25],['Barista',100],['Head Roaster',250]];
+function levelOf(t){let i=0;LEVELS.forEach((l,k)=>{if(t>=l[1])i=k});return i}
+function saveBC(){try{localStorage.setItem(BC_KEY,JSON.stringify(bc))}catch(e){}}
+function award(kind,spotId,n){
+  n=n||1;const d=new Date().toISOString().slice(0,10);
+  if(bc.day!==d){bc.day=d;bc.dayN=0;Object.keys(bc.log).forEach(k=>{if(k.indexOf('bought:')===0)delete bc.log[k]})}
+  const once=(kind==='rate'||kind==='bought'),key=kind+':'+spotId+(kind==='bought'?':'+d:'');
+  if(once&&bc.log[key])return 0;
+  let pts=Math.min((BEAN_PTS[kind]||0)*n,Math.max(0,BEAN_CAP-bc.dayN));
+  if(once)bc.log[key]=1;
+  if(pts<=0){saveBC();return 0}
+  const before=levelOf(bc.total);bc.total+=pts;bc.dayN+=pts;saveBC();const after=levelOf(bc.total);
+  setTimeout(()=>toast('+'+pts+(pts===1?' bean':' beans')+(after>before?'. New level: '+LEVELS[after][0]+'!':'')),1900);
+  return pts}
+function beanCard(){const t=bc.total,i=levelOf(t),nx=LEVELS[i+1],cur=LEVELS[i][1];const pct=nx?Math.round((t-cur)/(nx[1]-cur)*100):100;
+  return `<div class="prev2" style="margin:12px 20px 0;background:#F1EBDF;border-color:#E2D5BF"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)">Your Bean Counter</div><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:26px;margin-top:2px">${t} ${t===1?'bean':'beans'}</div></div><div style="text-align:right"><div style="font-size:12px;color:var(--muted)">Level</div><div style="font-weight:600;color:#6B3F1D">${LEVELS[i][0]}</div></div></div>
+  <div style="height:8px;border-radius:4px;background:#E2D5BF;margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#6B3F1D;border-radius:4px"></div></div>
+  <div style="font-size:12px;color:var(--muted);margin-top:6px">${nx?(nx[1]-t)+' more '+((nx[1]-t)===1?'bean':'beans')+' to reach '+nx[0]:'Top level. You are a legend.'}</div>
+  <div style="font-size:12px;color:var(--text);margin-top:10px;line-height:1.7"><b>Earn beans:</b> add a cart or shop +10 &middot; post a photo +5 &middot; first photo at a spot +5 &middot; rate a spot +3 &middot; buy a coffee +2 (once a day per spot). Up to ${BEAN_CAP} a day. Your beans are kept on this phone for now.</div></div>`}
+function overall(id){const cc=commRat[id];if(cc&&cc.all!=null)return cc.all.toFixed(1);const v=CATS.map(c=>eff(id,c[0])).filter(x=>typeof x==='number');return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):null}
+function logo(){return `<svg width="22" height="24" viewBox="0 0 24 26" fill="none" stroke="#1D6B4B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:6px" aria-hidden="true"><path d="M8 7c-1.5-1.7 1.5-2.7 0-4.8M12 7c-1.5-1.7 1.5-2.7 0-4.8M16 7c-1.5-1.7 1.5-2.7 0-4.8"/><path d="M5 11h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" fill="#1D6B4B"/><path d="M17 12.5h1.4a2.6 2.6 0 0 1 0 5.2H17"/><path d="M3 24h18"/></svg>`}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function spot(id){return SPOTS.find(s=>s.id===id)}
+function colour(t){return t==='fixed'?'#1D6B4B':'#BA7517'}
+function typeLabel(t){return t==='fixed'?'Fixed shop':'Mobile trailer or kiosk'}
+function hhmm(ts){return new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+function status(id){const s=spot(id);if(!s||!s.owner)return null;const v=vend(id);if(v.open&&s.pub&&v.openedAt&&Date.now()-v.openedAt>14*3600000)return 'closed';return v.open?'open':'closed'}
+function statusChip(id){const st=status(id),ev=lastEvent(id,FLASH_MS);
+  if(st==='open')return `<span class="chip c-open">Open now</span>`;
+  if(ev)return `<span class="chip c-open">Coffee bought ${ago(ev.at)}</span>`;
+  return st?`<span class="chip c-closed">Closed</span>`:''}
+function galleryItems(s){
+  const v=s.owner?vend(s.id):null;let base=[];
+  if(v&&v.photos.length)base=v.photos.map(x=>({src:x}));
+  else if(s.pics&&s.pics.length)base=s.pics.map(x=>({src:x}));
+  else if(s.photo)base=[{src:s.photo}];
+  else if((s.owner&&!s.pub)||(!s.owner&&!s.user&&s.src!=='web'))base=[{src:`photos/${s.id}.jpg`}];
+  const sh=(shared[s.id]||[]).map(q=>({src:q.src,vis:true,shared:true,id:q.id,tags:q.tags||[],author:q.author||''}));
+  const vp=(vph[s.id]||[]).map((q,i)=>({src:q.src,vis:true,tags:q.tags||[],i}));
+  return base.concat(sh).concat(vp);
+}
+function coverSrc(s){const it=galleryItems(s);return it.length?it[0].src:null}
+function igOf(s){const h=hnd[s.id]||{};return String(s.ig||sharedHnd[s.id]||h.ig||'').replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'')}
+function img(s,cls){const src=coverSrc(s);if(!src)return `<div class="${cls} ph">${logo()}</div>`;return `<img class="${cls}" src="${src}" alt="" style="object-position:${s.owner?'38% 35%':'center'}" onerror="this.style.visibility='hidden'"/>`}
+const SITE='https://lekkebru.com/';
+let state={tab:'explore',filter:'all',area:'Strand',sel:null,detail:null,view:'customer',dtab:'about',draft:{},mainIdx:0,page:null,pid:null,ad:null,cl:null,pn:null,justAdded:false,claimDone:false,tags:'',hf:'',jp:null,jptags:'',oc:'',q:'',qOpen:false,geoView:null,geoFitted:false,geoBusy:false,rg:null,owned:(()=>{try{const a=JSON.parse(localStorage.getItem('lekkebru:owned')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})(),admin:(()=>{try{return localStorage.getItem('lekkebru:admin')==='1'}catch(e){return false}})()};
+function initDraft(id){const s=spot(id);const sp=s&&s.owner?vend(id).special:null;state.draft={stitle:sp?sp.title:'',sdesc:sp?sp.desc:'',sprice:sp?sp.price:'',suntil:sp?sp.until:'',iname:'',iprice:''}}
+
+// ===== Where you are: open on the nearest area =====
+function titleCase(t){return String(t||'').trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase())}
+function normArea(t){const x=titleCase(t).slice(0,40);if(!x)return '';const ex=areas().find(a=>a.toLowerCase()===x.toLowerCase());return ex||x}
+function areaDistance(area,lat,lng){let m=Infinity;vis().forEach(x=>{if(x.area===area&&x.lat!=null){const d=dist(lat,lng,x.lat,x.lng)/1000;if(d<m)m=d}});return m}
+function nearestArea(lat,lng){let best=null;areas().forEach(a=>{const d=areaDistance(a,lat,lng);if(isFinite(d)&&(!best||d<best.km))best={area:a,km:d}});return best}
+function kmText(sp){if(!state.me||sp.lat==null)return '';const d=dist(state.me.lat,state.me.lng,sp.lat,sp.lng)/1000;return d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km'}
+function suggestArea(a){if(a.areaTouched||a.lat==null)return;const n=nearestArea(a.lat,a.lng);a.area=(n&&n.km<=15)?n.area:''}
+function applyNear(fromUser){
+  if(!state.me)return;
+  const n=nearestArea(state.me.lat,state.me.lng);
+  if(n&&n.km<=30){
+    state.far=null;
+    if((fromUser||!state.areaChosen)&&state.area!==n.area){state.area=n.area;state.sel=null;lastFit=null}
+  }else{
+    const nf=n?{area:n.area,km:Math.round(n.km)}:{area:null,km:null};
+    if(!state.far||state.far.area!==nf.area)state.farFitted=false;
+    state.far=nf;
+  }
+}
+function locate(fromUser){
+  if(!navigator.geolocation){if(fromUser)toast('Location is not available on this device');return}
+  if(fromUser)toast('Finding you...');
+  navigator.geolocation.getCurrentPosition(p=>{state.me={lat:p.coords.latitude,lng:p.coords.longitude};state.locAsk=false;applyNear(fromUser);render()},()=>{if(fromUser)toast('Could not get your location. Check that location is allowed for this site.')},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+}
+function initLocation(){
+  let no=0;try{no=+localStorage.getItem('lekkebru:locno')||0}catch(e){}
+  const askable=()=>{if(Date.now()-no>7*86400000){state.locAsk=true;render()}};
+  if(navigator.permissions&&navigator.permissions.query){
+    navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate(false);else if(r.state==='prompt')askable()}).catch(askable);
+  }else askable();
+}
+function fold(t){return String(t||'').toLowerCase().replace(/[\u2019']/g,'')}
+function searchBox(){return `<div class="searchwrap"><div class="sbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input data-sq="1" value="${esc(state.q)}" placeholder="Search a town, city or coffee spot" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search"/><button class="sx" id="sqx" data-sqclear="1" aria-label="Clear search" style="display:${state.q?'block':'none'}">&times;</button></div><div class="sres" id="sres">${state.qOpen?searchResults(state.q):''}</div></div>`}
+function searchResults(q){
+  const raw=String(q||'').trim(),f=fold(raw);
+  let towns=areas().map(a=>({a,n:vis().filter(x=>x.area===a).length,d:state.me?areaDistance(a,state.me.lat,state.me.lng):Infinity})).filter(t=>t.n>0);
+  if(f)towns=towns.filter(t=>fold(t.a).indexOf(f)>-1);
+  towns.sort((x,y)=>state.me?(x.d===y.d?0:x.d-y.d):x.a.localeCompare(y.a));
+  const spots=f.length>=2?vis().filter(x=>fold(x.name).indexOf(f)>-1||fold(igOf(x)).indexOf(f.replace(/^@/,''))>-1).slice(0,6):[];
+  let h='';
+  if(towns.length)h+=`<div class="sh">${f?'Towns and cities':'All towns and cities'}</div>`+towns.map(t=>`<button class="sr" data-sarea="${esc(t.a)}"><span>${esc(t.a)}</span><small>${t.n} spot${t.n>1?'s':''}${isFinite(t.d)?' &middot; '+(t.d<1?'under 1 km':Math.round(t.d)+' km')+' away':''}</small></button>`).join('');
+  if(spots.length)h+=`<div class="sh">Coffee spots</div>`+spots.map(x=>`<button class="sr" data-spick="${x.id}"><span>${esc(x.name)}</span><small>${esc(x.area)}${state.me&&x.lat!=null?' &middot; '+kmText(x):''}</small></button>`).join('');
+  if(!towns.length&&!spots.length&&f.length>=2){
+    h+=`<div style="padding:12px 14px;font-size:13px;color:var(--muted);line-height:1.45">${state.geoBusy?'Searching the map...':`Nothing on LekkeBru matches &ldquo;${esc(raw)}&rdquo; yet.`}</div>`;
+    if(!state.geoBusy)h+=`<button class="sr" data-sgeo="1" style="color:var(--green);font-weight:500"><span>Look for &ldquo;${esc(raw)}&rdquo; on the map</span></button><button class="sr" data-sadd="1"><span>Add the first spot in &ldquo;${esc(titleCase(raw))}&rdquo;</span></button>`;
+  }
+  return h;
+}
+function closeSearch(){state.qOpen=false;const el=document.getElementById('sres');if(el)el.innerHTML=''}
+function clearSearch(){state.q='';state.qOpen=false}
+function goArea(a){clearSearch();state.geoView=null;state.area=a;state.areaChosen=true;state.sel=null;lastFit=null;try{localStorage.setItem('lekkebru:area',a)}catch(e){}state.scrollTop=true;render()}
+async function geocodeTown(raw){
+  if(state.geoBusy)return;
+  state.geoBusy=true;const el=document.getElementById('sres');if(el)el.innerHTML=searchResults(state.q);
+  let hit=null;
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=za&addressdetails=1&q='+encodeURIComponent(raw),{headers:{'Accept-Language':'en'}});
+    if(r.ok){const rows=await r.json();if(rows&&rows[0]){const a=rows[0].address||{};hit={lat:+rows[0].lat,lng:+rows[0].lon,name:a.city||a.town||a.village||a.suburb||a.hamlet||a.municipality||rows[0].name||titleCase(raw)}}}
+  }catch(e){}
+  state.geoBusy=false;
+  if(!hit||!isFinite(hit.lat)){toast(r0(raw));const e2=document.getElementById('sres');if(e2)e2.innerHTML=searchResults(state.q);return}
+  const ex=areas().find(a=>fold(a)===fold(hit.name)&&vis().some(x=>x.area===a));
+  if(ex){goArea(ex);return}
+  clearSearch();state.geoView={lat:hit.lat,lng:hit.lng,name:hit.name};state.geoFitted=false;state.sel=null;state.scrollTop=true;render();
+}
+function r0(raw){return 'Could not find \u201c'+raw+'\u201d in South Africa'}
+function geoCard(){return state.geoView?`<div class="prev2" style="margin-top:10px;background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">${esc(state.geoView.name)}: no LekkeBru spots yet</div><div class="blurb" style="margin-top:4px">Know a lekker coffee spot here? Be the first to add it. Stand at the spot and use your location when you add it.</div><button class="btn" data-addspot="1" data-geo="1">Add a cart or shop in ${esc(state.geoView.name)}</button> <button class="btn alt" data-geoback="1">Back</button></div>`:''}
+function pinSVG(){return '<svg width="12" height="14" viewBox="0 0 24 28" style="vertical-align:-2px;margin-right:4px" aria-hidden="true"><path d="M12 1C6.5 1 2.5 5 2.5 10.2c0 6.6 9.5 16.3 9.5 16.3s9.5-9.7 9.5-16.3C21.5 5 17.5 1 12 1z" fill="currentColor"/><circle cx="12" cy="10" r="3.6" fill="#fff"/></svg>'}
+function tabAreas(){let ar=areas();if(state.me){ar=ar.slice().sort((a,b)=>{const x=areaDistance(a,state.me.lat,state.me.lng),y=areaDistance(b,state.me.lat,state.me.lng);return x===y?0:x-y})}return ar}
+function locBanner(){return (state.locAsk&&!state.me)?`<div class="prev2" style="margin-top:10px;background:var(--green-l);border-color:#97C459"><div style="font-weight:500">See the coffee near you?</div><div class="blurb" style="margin-top:4px">Allow your location and LekkeBru opens on the area you are in.</div><button class="btn" data-locate="1">Use my location</button> <button class="btn alt" data-locno="1">Not now</button></div>`:''}
+function farCard(){return (state.far&&state.me&&!state.geoView)?`<div class="prev2" style="margin-top:10px;background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">No LekkeBru spots near you yet</div><div class="blurb" style="margin-top:4px">${state.far.area?'The nearest area is '+esc(state.far.area)+', about '+state.far.km+' km away. ':''}Know a lekker coffee spot where you are? Be the first to add it.</div><button class="btn" data-addspot="1" data-here="1">Add a cart or shop here</button>${state.far.area?` <button class="btn alt" data-areago="${esc(state.far.area)}">Look at ${esc(state.far.area)}</button>`:''}</div>`:''}
+const TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+let lmap=null,mapEl=null,markerLayer=null,lastFit=null,mapBusy=false;
+function partition(area){const all=vis().filter(x=>x.area===area);return {list:all.filter(x=>x.lat!=null),unp:all.filter(x=>x.lat==null)}}
+function cupSVG(col){
+  return `<svg viewBox="0 0 40 46" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g class="steam"><path d="M14 15c-3-3 3-5 0-9"/><path d="M20 15c-3-3 3-5 0-9"/><path d="M26 15c-3-3 3-5 0-9"/></g><path d="M8 20h24l-2.6 16.2a4.5 4.5 0 0 1-4.4 3.8h-10a4.5 4.5 0 0 1-4.4-3.8z" fill="${col}" stroke="#fff" stroke-width="1.6"/><path d="M32 23h2a4 4 0 0 1 0 8h-3.2" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="20" cy="43" rx="14" ry="2.6" fill="#5A3418" opacity=".85"/></svg>`;
+}
+function isOpenish(id){return status(id)==='open'||isLive(id)}
+function cupIcon(sp){return `<span class="cupi${isOpenish(sp.id)?' live':''}">${cupSVG(colour(sp.type))}</span>`}
+function orderRest(list){
+  const byDist=(a,b)=>state.me?dist(state.me.lat,state.me.lng,a.lat,a.lng)-dist(state.me.lat,state.me.lng,b.lat,b.lng):b.lat-a.lat;const live=list.filter(x=>isOpenish(x.id)).sort(byDist),other=list.filter(x=>!isOpenish(x.id)).sort((a,b)=>(a.lat==null||b.lat==null)?((b.lat==null?-99:b.lat)-(a.lat==null?-99:a.lat)):byDist(a,b));
+  return live.concat(other);
+}
+function ensureMap(){
+  if(typeof L==='undefined')return null;
+  if(!lmap){
+    mapEl=document.createElement('div');mapEl.className='lmapbox';
+    lmap=L.map(mapEl,{zoomControl:true,attributionControl:false,minZoom:10,maxZoom:19,zoomSnap:0.5}).setView([-34.1076,18.8211],14);
+    lmap.zoomControl.setPosition('topright');
+    L.control.attribution({prefix:false,position:'bottomleft'}).addTo(lmap);
+    L.tileLayer(TILE_URL,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(lmap);
+    markerLayer=L.layerGroup().addTo(lmap);
+    const sizeCups=()=>{const z=lmap.getZoom();mapEl.classList.toggle('zs',z<15);mapEl.classList.toggle('zm',z>=15&&z<16.5)};
+    lmap.on('zoomend',sizeCups);lmap.on('load',sizeCups);
+    ['movestart','zoomstart'].forEach(ev=>lmap.on(ev,()=>{mapBusy=true}));
+    ['moveend','zoomend'].forEach(ev=>lmap.on(ev,()=>{setTimeout(()=>{mapBusy=false},400)}));
+  }
+  return lmap;
+}
+function updateMarkers(){
+  markerLayer.clearLayers();
+  const P=partition(state.area),seen={};
+  P.list.forEach(sp=>{
+    const key=sp.lat.toFixed(5)+','+sp.lng.toFixed(5),i=seen[key]=(seen[key]||0)+1;
+    const lat=sp.lat,lng=sp.lng+(i-1)*0.00007;
+    const live=isOpenish(sp.id),sel=state.sel===sp.id,unv=!!(sp.user||sp.src==='web');
+    const icon=L.divIcon({className:'cupwrap',html:`<div class="cupm${live?' live':''}${sel?' sel':''}${unv?' unv':''}">${live?'<span class="glow"></span>':''}${cupSVG(colour(sp.type))}</div>`,iconSize:[40,46],iconAnchor:[20,42]});
+    const m=L.marker([lat,lng],{icon,title:sp.name,alt:sp.name,zIndexOffset:sel?1000:(live?500:0)});
+    m.on('click',()=>selectSpot(sp.id));
+    if(sel)m.bindTooltip(sp.name,{permanent:true,direction:'top',offset:[0,-38],className:'cuptip'});
+    m.addTo(markerLayer);
+  });
+  if(state.me)L.circleMarker([state.me.lat,state.me.lng],{radius:8,color:'#fff',weight:3,fillColor:'#2F80ED',fillOpacity:1,interactive:false}).addTo(markerLayer);
+}
+function mountMap(){
+  const slot=document.getElementById('mapslot');if(!slot)return;
+  if(!ensureMap()){slot.innerHTML='<div style="padding:30px 16px;text-align:center;color:var(--muted);font-size:13px">The map could not load.</div>';return}
+  if(mapEl.parentNode!==slot)slot.appendChild(mapEl);
+  lmap.invalidateSize(false);
+  updateMarkers();
+  {const z=lmap.getZoom();mapEl.classList.toggle('zs',z<15);mapEl.classList.toggle('zm',z>=15&&z<16.5)}
+  const P=partition(state.area);
+  if(lastFit!==state.area){
+    if(P.list.length>1)lmap.fitBounds(L.latLngBounds(P.list.map(x=>[x.lat,x.lng])),{paddingTopLeft:[40,72],paddingBottomRight:[64,70],maxZoom:17,animate:false});
+    else if(P.list.length===1)lmap.setView([P.list[0].lat,P.list[0].lng],16,{animate:false});
+    lastFit=state.area;
+    {const z=lmap.getZoom();mapEl.classList.toggle('zs',z<15);mapEl.classList.toggle('zm',z>=15&&z<16.5)}
+  }
+  if(state.geoView&&!state.geoFitted){lmap.setView([state.geoView.lat,state.geoView.lng],13,{animate:false});state.geoFitted=true}
+  else if(state.far&&state.me&&!state.farFitted&&!state.geoView){lmap.setView([state.me.lat,state.me.lng],14,{animate:false});state.farFitted=true}
+  if(state.mapFocus){
+    const sp=spot(state.mapFocus);
+    if(sp&&sp.lat!=null)lmap.setView([sp.lat,sp.lng],Math.max(lmap.getZoom(),16),{animate:true});
+    state.mapFocus=null;
+  }
+  if(state.scrollTop){state.scrollTop=false;window.scrollTo({top:Math.max(0,slot.getBoundingClientRect().top+window.scrollY-64),behavior:'smooth'})}
+}
+function selectSpot(id){
+  const sp=spot(id);if(!sp)return;
+  state.geoView=null;clearSearch();
+  state.area=sp.area;state.sel=id;state.mapFocus=id;state.scrollTop=true;render();
+}
+function specialLine(v){const sp=v&&v.special;return sp?`${esc(sp.title)}${sp.price?' · '+esc(sp.price):''}${sp.until?' · until '+esc(sp.until):''}`:''}
+
+// ===== Live check-ins ("I just bought a coffee") =====
+const FLASH_MS=20*60000,TICKER_MS=20*60000;
+setInterval(function(){try{const ae=document.activeElement,tg=ae&&ae.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;if(![].concat(liveShared,liveLocal).some(e=>Date.now()-e.at<=FLASH_MS+65000))return;render()}catch(e){}},60000);
+let liveShared=[],liveLocal=[],commRat={},sharedVid={};
+const VID_MAX=26214400;
+function videosHTML(s){const v=sharedVid[s.id]||[];if(!v.length)return '';return `<div class="sec"><h3>Videos</h3>${v.map(x=>`<div style="margin-bottom:12px"><video controls playsinline preload="metadata" src="${x.src}" style="width:100%;max-height:420px;border-radius:12px;background:#000"></video><div class="note" style="margin-top:4px">${x.author?'Video by '+esc(x.author):'Visitor video'}</div></div>`).join('')}</div>`}
+async function uploadVideo(id,file,author){try{const ext=/webm/.test(file.type)?'webm':(/quicktime|mov/i.test(file.type+file.name)?'mov':'mp4');const ct=ext==='webm'?'video/webm':(ext==='mov'?'video/quicktime':'video/mp4');const safe=String(id).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,60);const path=safe+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;const up=await fetch(sbBase()+'/storage/v1/object/spot-videos/'+path,{method:'POST',headers:sbH({'Content-Type':ct,'x-upsert':'false'}),body:file});if(!up.ok)return null;const body={spot_id:id,path};if(author)body.author=author;const ins=await fetch(sbBase()+'/rest/v1/videos',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify(body)});if(!ins.ok)return null;const row=(await ins.json())[0];return {id:row.id,src:sbBase()+'/storage/v1/object/public/spot-videos/'+path,author:author||''}}catch(e){return null}}
+function devId(){try{let d=localStorage.getItem('lekkebru:dev');if(!d){d='d'+Math.random().toString(36).slice(2,12)+Date.now().toString(36);localStorage.setItem('lekkebru:dev',d)}return d}catch(e){return 'anon'+Math.random().toString(36).slice(2,10)}}
+function calcComm(rows){const seen={},m={};rows.forEach(x=>{const k=x.spot_id+'|'+x.device;if(seen[k]||!x.scores)return;seen[k]=1;const c=m[x.spot_id]=m[x.spot_id]||{n:0,sum:{},cnt:{}};c.n++;Object.keys(x.scores).forEach(q=>{const v=x.scores[q];if(typeof v==='number'){c.sum[q]=(c.sum[q]||0)+v;c.cnt[q]=(c.cnt[q]||0)+1}})});Object.keys(m).forEach(id=>{const c=m[id];c.avg={};Object.keys(c.sum).forEach(q=>{c.avg[q]=c.sum[q]/c.cnt[q]});const v=Object.keys(c.avg).map(q=>c.avg[q]);c.all=v.length?v.reduce((a,b)=>a+b,0)/v.length:null});return m}
+try{liveLocal=JSON.parse(localStorage.getItem('lekkebru:checkins')||'[]')}catch(e){liveLocal=[]}
+function saveLive(){try{const now=Date.now();liveLocal=liveLocal.filter(e=>now-e.at<TICKER_MS).slice(-50);localStorage.setItem('lekkebru:checkins',JSON.stringify(liveLocal))}catch(e){}}
+function ago(ms){const m=Math.floor((Date.now()-ms)/60000);if(m<1)return 'just now';if(m<60)return m+' min ago';return Math.floor(m/60)+' h ago'}
+function recentEvents(w){const now=Date.now(),ok={},seen={},out=[];vis().forEach(x=>{ok[x.id]=1});[].concat(liveShared,liveLocal).forEach(e=>{if(seen[e.id]||!ok[e.spot_id]||now-e.at>w)return;seen[e.id]=1;out.push(e)});return out.sort((a,b)=>b.at-a.at)}
+function lastEvent(id,w){return recentEvents(w).find(e=>e.spot_id===id)||null}
+function isLive(id){return !!lastEvent(id,FLASH_MS)}
+function evText(e){return e.name+' just '+(e.has_photo?'posted a photo':'bought a coffee')}
+// ===== Shared community storage (Supabase). Leave url/key empty to run in local-only mode. =====
+const SB={url:'https://xmystfphaeqcbvzwyckf.supabase.co',key:'sb_publishable_IOldJb4bmIQnj8-PAzwEzw_9viotFcX'};
+const sbOn=()=>!!(SB.url&&SB.key);
+const sbBase=()=>SB.url.replace(/\/+$/,'');
+function sbH(extra){const h={apikey:SB.key};if(/^eyJ/.test(SB.key))h.Authorization='Bearer '+SB.key;return Object.assign(h,extra||{})}
+let shared={},sharedHnd={},sbBusy=false,reported=[],mine=[];
+try{reported=JSON.parse(localStorage.getItem('lekkebru:reported')||'[]')}catch(e){reported=[]}
+try{mine=JSON.parse(localStorage.getItem('lekkebru:mine')||'[]')}catch(e){mine=[]}
+function saveMine(){try{localStorage.setItem('lekkebru:mine',JSON.stringify(mine.slice(-300)))}catch(e){}}
+function saveReported(){try{localStorage.setItem('lekkebru:reported',JSON.stringify(reported.slice(-300)))}catch(e){}}
+function softRender(tries){tries=tries||0;const a=document.activeElement;if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||mapBusy){if(tries<25)setTimeout(()=>softRender(tries+1),600);return}render()}
+async function loadShared(){
+  if(!sbOn()||sbBusy)return;sbBusy=true;
+  try{
+    const q1=sbBase()+'/rest/v1/photos?select=id,spot_id,path,tags,author,created_at&hidden=eq.false&order=created_at.asc&limit=1000';
+    let r=await fetch(q1,{headers:sbH()});
+    if(!r.ok)r=await fetch(q1.replace('tags,author,','tags,'),{headers:sbH()});
+    if(r.ok){const rows=await r.json(),m={};rows.forEach(x=>{if(reported.indexOf(x.id)>-1)return;(m[x.spot_id]=m[x.spot_id]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-photos/'+x.path,tags:x.tags||[],author:x.author||'',at:x.created_at})});shared=m}
+    try{const rc=await fetch(sbBase()+'/rest/v1/checkins?select=id,spot_id,name,has_photo,created_at&created_at=gte.'+encodeURIComponent(new Date(Date.now()-TICKER_MS).toISOString())+'&order=created_at.desc&limit=100',{headers:sbH()});if(rc.ok){const rows=await rc.json();liveShared=rows.map(x=>({id:x.id,spot_id:x.spot_id,name:x.name,has_photo:!!x.has_photo,at:Date.parse(x.created_at)}))}}catch(e){}
+    try{const rs=await fetch(sbBase()+'/rest/v1/spots?select=id,name,type,area,lat,lng,ig,note,created_at&hidden=eq.false&order=created_at.asc&limit=2000',{headers:sbH()});if(rs.ok){state.spotsOk=true;syncSharedSpots(await rs.json())}}catch(e){}
+    try{const rr=await fetch(sbBase()+'/rest/v1/ratings?select=spot_id,device,scores,created_at&hidden=eq.false&order=created_at.desc&limit=3000',{headers:sbH()});if(rr.ok)commRat=calcComm(await rr.json())}catch(e){}
+    try{const rv=await fetch(sbBase()+'/rest/v1/videos?select=id,spot_id,path,author,created_at&hidden=eq.false&order=created_at.asc&limit=500',{headers:sbH()});if(rv.ok){const rows=await rv.json(),m={};rows.forEach(x=>{(m[x.spot_id]=m[x.spot_id]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-videos/'+x.path,author:x.author||''})});sharedVid=m}}catch(e){}
+    const r2=await fetch(sbBase()+'/rest/v1/handles?select=spot_id,ig',{headers:sbH()});
+    if(r2.ok){const rows=await r2.json(),m={};rows.forEach(x=>{m[x.spot_id]=x.ig});sharedHnd=m}
+  }catch(e){}
+  try{await syncVendors()}catch(e){}
+  sbBusy=false;afterLoad();softRender();
+}
+async function uploadShared(id,dataUrl,tags,author){
+  try{
+    const f=dataUrlToFile(dataUrl,'p.jpg');
+    const safe=String(id).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,60);
+    const path=safe+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+    const up=await fetch(sbBase()+'/storage/v1/object/spot-photos/'+path,{method:'POST',headers:sbH({'Content-Type':'image/jpeg','x-upsert':'false'}),body:f});
+    if(!up.ok)return null;
+    const body={spot_id:id,path,tags:tags||[]};if(author)body.author=author;
+    const send=()=>fetch(sbBase()+'/rest/v1/photos',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify(body)});
+    let ins=await send();
+    if(!ins.ok&&author){delete body.author;ins=await send()}
+    if(!ins.ok)return null;
+    const row=(await ins.json())[0];
+    return {id:row.id,src:sbBase()+'/storage/v1/object/public/spot-photos/'+path,tags:row.tags||tags||[],author:row.author||author||'',at:row.created_at};
+  }catch(e){return null}
+}
+async function shareHandle(id,ig){
+  if(!sbOn())return false;
+  try{const r=await fetch(sbBase()+'/rest/v1/handles?on_conflict=spot_id',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'}),body:JSON.stringify({spot_id:id,ig})});if(r.ok){if(!sharedHnd[id])sharedHnd[id]=ig;return true}}catch(e){}
+  return false;
+}
+async function shareSpot(sp){
+  if(!sbOn())return null;
+  try{const r=await fetch(sbBase()+'/rest/v1/spots',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({name:sp.name,type:sp.type,area:sp.area,lat:sp.lat,lng:sp.lng,ig:sp.ig||null,note:sp.note||null})});if(!r.ok)return null;const row=(await r.json())[0];return row&&row.id?row.id:null}catch(e){return null}
+}
+function syncSharedSpots(rows){
+  for(let i=SPOTS.length-1;i>=0;i--)if(SPOTS[i].shared)SPOTS.splice(i,1);
+  rows.forEach(r=>{const lat=+r.lat,lng=+r.lng;if(!isFinite(lat)||!isFinite(lng))return;SPOTS.push({id:'db-'+r.id,name:String(r.name||'').slice(0,60),type:r.type==='mobile'?'mobile':'fixed',area:String(r.area||'').slice(0,40),lat,lng,ig:r.ig||'',note:r.note||'',user:true,shared:true})});
+  let dropped=false;
+  for(let i=SPOTS.length-1;i>=0;i--){const x=SPOTS[i];if(!x.user||x.shared||x.lat==null)continue;if(SPOTS.some(y=>y.shared&&y.name.toLowerCase()===x.name.toLowerCase()&&dist(x.lat,x.lng,y.lat,y.lng)<150)){SPOTS.splice(i,1);dropped=true}}
+  if(dropped)saveSpots();
+}
+function afterLoad(){
+  if(!state.firstLoaded){
+    state.firstLoaded=true;
+    if(state.me)applyNear(false);
+    else if(!state.areaChosen&&!state.detail){try{const sv=localStorage.getItem('lekkebru:area');if(sv&&areas().indexOf(sv)>-1&&state.area!==sv){state.area=sv;lastFit=null}}catch(e){}}
+  }
+  if(state.pendingSpot){const sp=spot(state.pendingSpot);state.pendingSpot=null;if(sp){state.area=sp.area;lastFit=null;openDetail(sp.id,'customer','about')}}
+}
+async function reportPhoto(pid){
+  reported.push(pid);saveReported();
+  Object.keys(shared).forEach(k=>{shared[k]=shared[k].filter(q=>q.id!==pid)});
+  render();toast('Thanks, we will look at it');
+  try{await fetch(sbBase()+'/rest/v1/reports',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({photo_id:pid})})}catch(e){}
+}
+let syncing=false;
+async function syncLocal(){
+  if(!sbOn()||syncing)return;syncing=true;let n=0,h=0,mv=0;
+  try{
+    for(const sp of SPOTS.filter(x=>x.user&&!x.shared&&!x.imported&&x.lat!=null)){
+      const did=await shareSpot(sp);if(!did)continue;
+      const nid='db-'+did,old=sp.id;
+      if(vph[old]){vph[nid]=(vph[nid]||[]).concat(vph[old]);delete vph[old]}
+      if(hnd[old]){hnd[nid]=hnd[old];delete hnd[old]}
+      if(cts[old]){cts[nid]=cts[old];delete cts[old]}
+      if(sp.photo){vph[nid]=vph[nid]||[];vph[nid].push({src:sp.photo,tags:[],at:Date.now()})}
+      const k=SPOTS.indexOf(sp);if(k>-1)SPOTS.splice(k,1);
+      mv++;
+    }
+    if(mv){saveSpots();saveVph();saveHnd();saveCts()}
+    for(const id of Object.keys(vph)){
+      if(String(id).indexOf('u-')===0)continue;
+      const keep=[];
+      for(const q of (vph[id]||[])){const row=await uploadShared(id,q.src,q.tags);if(row){(shared[id]=shared[id]||[]).push(row);mine.push(row.id);n++}else keep.push(q)}
+      vph[id]=keep;
+    }
+    saveVph();saveMine();
+    for(const id of Object.keys(hnd)){const ig=hnd[id]&&hnd[id].ig;if(ig&&!hnd[id].sent&&String(id).indexOf('u-')!==0){if(await shareHandle(id,ig)){hnd[id].sent=true;h++}}}
+    saveHnd();
+  }catch(e){}
+  syncing=false;
+  if(mv)setTimeout(loadShared,400);
+  if(n||h||mv){render();toast([mv?mv+' spot'+(mv>1?'s':''):'',n?n+' photo'+(n>1?'s':''):'',h?h+' handle'+(h>1?'s':''):''].filter(Boolean).join(', ')+' shared with everyone')}
+}
+function dataUrlToFile(u,name){const parts=String(u).split(',');const mime=(parts[0].match(/:(.*?);/)||[])[1]||'image/jpeg';const bin=atob(parts[1]||'');const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new File([arr],name,{type:mime})}
+function sendContrib(onlyId){
+  const ids=onlyId?[onlyId]:[...new Set(Object.keys(vph).filter(id=>vph[id]&&vph[id].length).concat(Object.keys(hnd)).concat(SPOTS.filter(x=>x.user&&!x.shared).map(x=>x.id)))];
+  const lines=['LekkeBru contributions from a visitor:'],files=[];
+  ids.forEach(id=>{const sp=spot(id);if(!sp)return;const hh=hnd[id]||{},arr=vph[id]||[];
+    if(!arr.length&&!hh.ig&&!sp.user)return;
+    let ln=(sp.user?'NEW SPOT: ':'')+sp.name+' ('+sp.area+')';
+    if(sp.user&&sp.lat!=null)ln+=' at '+sp.lat.toFixed(5)+', '+sp.lng.toFixed(5);
+    if(hh.ig||sp.ig)ln+=' | Instagram: @'+(hh.ig||sp.ig);
+    lines.push('');lines.push(ln);
+    if(sp.user&&sp.note)lines.push('  note: '+sp.note);
+    if(sp.user&&sp.photo)files.push(dataUrlToFile(sp.photo,id+'-main.jpg'));
+    arr.forEach((q,i)=>{if(q.tags&&q.tags.length)lines.push('  photo '+(i+1)+' tagged: '+q.tags.join(', '));files.push(dataUrlToFile(q.src,id+'-'+(i+1)+'.jpg'))});
+  });
+  if(lines.length===1){toast('Nothing to send yet');return}
+  const text=lines.join('\n');
+  if(navigator.canShare&&files.length&&navigator.canShare({files})){
+    navigator.share({files,title:'LekkeBru photos',text}).catch(e=>{if(!e||e.name!=='AbortError')toast('Sharing did not work. Use Copy instead.')});return;
+  }
+  copyText(text,()=>toast(files.length?'Details copied. Photos are downloading.':'Details copied'));
+  files.forEach(f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()});
+}
+function shareText(msg){if(navigator.share){navigator.share({title:'LekkeBru',text:msg}).catch(()=>{})}else window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank')}
+function selCardHTML(sel){
+  const v=sel.owner?vend(sel.id):null,ig=igOf(sel);
+  const about=sel.owner?(v.about?esc(v.about):''):(sel.src==='web'?'Found online and not verified yet. Help out: pin it, add a photo and rate it.':(sel.user?'Added by a visitor. The owner has not claimed it yet.':'The owner has not added details yet.'));
+  const ev=lastEvent(sel.id,TICKER_MS);
+  return `<div class="prev2" id="pv"><button class="selx" data-selclear="1" aria-label="Close">&times;</button><div style="display:flex;gap:12px;align-items:center">${img(sel,'thumb')}<div style="flex:1;min-width:0"><div class="pv-name">${esc(sel.name)}</div><div class="pv-sub"><span class="chip ${sel.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(sel.type)}</span>${statusChip(sel.id)}${sel.lat==null?'<span class="chipx">needs a pin</span>':''}</div>${ig?`<div class="pv-sub">@${esc(ig)}</div>`:''}${state.me&&sel.lat!=null?`<div class="pv-sub">${kmText(sel)} away</div>`:''}</div></div>
+    ${ev?`<div class="spec-strip" style="background:var(--green-l);color:var(--green-d)"><b>${esc(evText(ev))}</b> &middot; ${ago(ev.at)}</div>`:''}${v&&v.special?`<div class="spec-strip"><b>Today</b> ${specialLine(v)}</div>`:''}${about?`<div class="blurb">${about}</div>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-open="${sel.id}">See details</button><button class="btn alt" data-rate="${sel.id}">Ratings</button>${sel.lat==null?`<button class="btn alt" data-pinit="${sel.id}">Pin it</button>`:''}</div>
+    <button class="btn full" style="background:var(--green);margin-top:10px" data-bought="${sel.id}">I just bought a coffee</button>
+    <input class="in" style="margin-top:10px" data-jptags="1" value="${esc(state.jptags)}" placeholder="Tag friends (optional): Jannes, @jackie"/>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="file" style="margin-top:0">Take photo<input type="file" accept="image/*" capture="environment" data-upload="vphoto" data-spot="${sel.id}"/></label><label class="file alt" style="margin-top:0">Add from photos<input type="file" accept="image/*" multiple data-upload="vphoto" data-spot="${sel.id}"/></label></div>
+    ${(state.jp&&state.jp.id===sel.id)?`<div class="spec-strip" style="background:var(--green-l);color:var(--green-d);margin-top:10px"><div style="display:flex;gap:10px;align-items:center"><img src="${state.jp.src}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover"/><div><b>${sbOn()&&shared[sel.id]&&shared[sel.id].some(q=>q.src===state.jp.src)?'Photo shared with everyone.':'Photo added.'}</b>${state.jp.tags.length?'<br>With '+state.jp.tags.map(esc).join(', '):''}</div></div><button class="btn" data-jpshare="1">Tell friends</button></div>`:''}</div>`;
+}
+function icoSVG(k){const a='width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+ const m={explore:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',saved:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/>',more:'<path d="M4 7h16M4 12h16M4 17h16"/>',add:'<circle cx="12" cy="12" r="9"/><path d="M12 7.500v9M7.500 12h9"/>',home:'<path d="M4 11l8-7 8 7v9H4z"/>',spot:'<path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9a3 3 0 0 0 5 0 3 3 0 0 0 6 0 3 3 0 0 0 5 0"/>',uploads:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',account:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
+ return '<svg '+a+'>'+m[k]+'</svg>'}
+function tabbar(){const T=[['explore','Explore'],['map','Map'],['add','Add a spot'],['more','More']];return `<nav class="tabbar" aria-label="Main">${T.map(t=>t[0]==='add'?`<button class="addtab" data-addspot="1">${icoSVG('add')}${t[1]}</button>`:`<button class="${(!state.detail&&!state.page&&(state.tab===t[0]||(t[0]==='more'&&state.tab==='saved')))?'on':''}" data-nav="${t[0]}">${icoSVG(t[0])}${t[1]}</button>`).join('')}</nav>`}
+function ownerBar(){const T=[['home','Home'],['spot','My spot'],['uploads','Uploads'],['account','Account']];return `<nav class="tabbar" aria-label="Owner">${T.map(t=>`<button data-onav="${t[0]}">${icoSVG(t[0])}${t[1]}</button>`).join('')}</nav>`}
+function appHeader(){return `<div class="top"><div class="wm">${logo()}Lekke<em>Bru</em></div><button class="areapill" data-areapick="1">${pinSVG()}${esc(state.area)} &#9662;</button></div>`}
+function heartBtn(id){return `<button class="heart${isSaved(id)?' on':''}" data-save="${id}" aria-label="${isSaved(id)?'Remove from Saved':'Save'}"><svg width="24" height="24" viewBox="0 0 24 24" fill="${isSaved(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg></button>`}
+function spotCard(s){const rt=overall(s.id),ig=igOf(s),st=statusChip(s.id),dk=state.me&&s.lat!=null?kmText(s):'';
+  return `<div class="card2" data-open="${s.id}" role="button">${img(s,'thumb')}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;display:block">${esc(s.name)}${s.owner&&!s.pub?'<span class="tag-test">test</span>':''}${s.user&&!s.pub?'<span class="tag-test">visitor added</span>':''}</span><span style="font-size:12px;color:var(--muted);display:block;margin-top:2px">${typeLabel(s.type)} &middot; ${esc(s.area)}${dk?' &middot; '+dk:''}</span><span style="display:block;margin-top:5px">${st||'<span style="font-size:12px;font-style:italic;color:var(--muted)">Hours not confirmed</span>'}${rt?` <span style="font-size:12px;color:var(--text);font-weight:600">${beans(rt)} ${rt}${commRat[s.id]?' ('+commRat[s.id].n+')':''}</span>`:''}</span></span>${heartBtn(s.id)}</div>`}
+function installBox(force){if(isStandalone())return '';let k='';try{k=localStorage.getItem('lekkebru:noinst')||''}catch(e){}if(k&&!force)return '';
+  let body;if(deferredInstall)body=`<button class="btn" style="margin-top:8px" data-install="1">Install LekkeBru</button>`;else if(isIOS())body=`On your iPhone: open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.`;else body=`On Android: tap the <b>three dots</b> in Chrome, then <b>Add to Home screen</b>.`;
+  return `<div class="instbox"><b>Add LekkeBru to your Home Screen</b><br>${body}${force?'':`<div><button class="clr" style="margin-top:6px" data-noinst="1">Not now</button></div>`}</div>`}
+
+function listForExplore(){const P=partition(state.area);let L=P.list.slice();const f=state.filter;
+  if(f==='open')L=L.filter(x=>isOpenish(x.id));else if(f==='mobile')L=L.filter(x=>x.type==='mobile');else if(f==='fixed')L=L.filter(x=>x.type==='fixed');
+  if(state.me)L.sort((a,b)=>{const x=a.lat==null?1e9:dist(state.me.lat,state.me.lng,a.lat,a.lng),y=b.lat==null?1e9:dist(state.me.lat,state.me.lng,b.lat,b.lng);return x-y});
+  return {L,unp:P.unp}}
+function exploreView(){
+  const {L,unp}=listForExplore(),open=L.filter(x=>isOpenish(x.id)),rest=L.filter(x=>!isOpenish(x.id));
+  const F=[['all','All'],['open','Open now'],['mobile','Caravans'],['fixed','Shops']];
+  let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">Where's the lekker coffee, <em>bru?</em></h1></div>${searchBox()}${locBanner()}${geoCard()}${farCard()}
+  <button class="bigbtn" data-locate="1">${pinSVG()}Near me</button>
+  <div class="chips">${F.map(c=>`<button class="${state.filter===c[0]?'on':''}" data-chip="${c[0]}">${c[1]}</button>`).join('')}<button data-nav="saved">&#9825; Saved${saved.length?' ('+saved.length+')':''}</button></div>${tickerHTML()}`;
+  if(state.filter==='all'&&open.length)h+=`<div class="sechead">Open now</div><div style="padding:0 20px">${open.map(spotCard).join('')}</div>`;
+  const other=state.filter==='all'?rest:L;
+  h+=`<div class="sechead">${state.filter==='open'?'Open now':'Coffee in '+esc(state.area)}</div><div style="padding:0 20px">`;
+  if(!L.length)h+=`<div style="font-size:13px;color:var(--muted);line-height:1.45;padding:6px 0">${state.filter==='open'?'Nobody has marked themselves open right now. Check back soon, or see all spots.':'No pinned spots here yet. Be the first to add one.'}</div>`;
+  h+=other.map(spotCard).join('')+`<button class="btn alt full" style="margin:4px 0 0;width:100%" data-addspot="1">+ Add a coffee spot</button></div>`;
+  if(unp.length){h+=`<div class="sechead">Needs a pin</div><div style="padding:0 20px"><div style="font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.4">Found online but not pinned yet. If you are there, open one and drop its pin.</div>${unp.map(spotCard).join('')}</div>`}
+  return h+installBox()+tabbar()}
+function mapScreen(){
+  const P=partition(state.area),all=P.list.concat(P.unp),sel=state.sel?all.find(s=>s.id===state.sel):null;
+  let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:22px">Coffee around you</h1></div>${searchBox()}${locBanner()}${geoCard()}${farCard()}<div class="mapwrap" id="mapslot" style="margin-top:10px"></div>
+  <div class="legend" style="padding-top:8px"><span class="lgi">${cupSVG('#1D6B4B')}Fixed shop</span><span class="lgi">${cupSVG('#BA7517')}Cart or kiosk</span><span class="lgi live">${cupSVG('#1D6B4B')}Steaming = open now</span><span class="lgi"><i></i>Not verified yet</span></div>`;
+  h+=sel?selCardHTML(sel):`<div class="prev">Tap a coffee cup on the map to see the spot.</div>`;
+  return h+tabbar()}
+function savedView(){const L=saved.map(id=>spot(id)).filter(x=>x&&(!x.owner||x.pub||canOwner(x.id)));
+  let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">Your <em>saved</em> spots</h1></div><div style="padding:12px 20px 0">`;
+  if(!L.length)h+=`<div class="prev2" style="margin:0"><div style="font-weight:500">Nothing saved yet</div><div class="blurb" style="margin-top:4px">Tap the heart on any coffee spot and it will be kept here, so you can find it again.</div><button class="btn" data-nav="explore">Find coffee</button></div>`;
+  else h+=L.map(spotCard).join('');
+  return h+`</div>`+tabbar()}
+function moreView(){
+  const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
+  let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">More</h1></div>`+beanCard();
+  h+=`<button class="morerow" data-addspot="1"><span>Add a cart or shop<small>Snap a photo and the pin drops itself</small></span><span>&rsaquo;</span></button>
+  <button class="morerow" data-nav="saved"><span>Saved spots<small>${saved.length?saved.length+' kept for later':'Tap the heart on a spot to keep it'}</small></span><span>&rsaquo;</span></button>
+  <button class="morerow" data-invite="1"><span>Invite friends<small>Send LekkeBru on WhatsApp</small></span><span>&rsaquo;</span></button>
+  <button class="morerow" data-owners="1"><span>Owners<small>Sign in or register your cart or shop</small></span><span>&rsaquo;</span></button>`;
+  if(mine.length)h+=mine.map(x=>`<button class="morerow" data-owner="${x.id}"><span>${state.admin?'Owner view: ':'Manage '}${esc(x.name)}<small>${state.admin?'Admin test cart':'Your cart'}</small></span><span>&rsaquo;</span></button>`).join('')+(state.admin?'':`<button class="morerow" data-osignout="1"><span>Sign out</span><span>&rsaquo;</span></button>`);
+  h+=installBox(true)||`<div class="instbox">LekkeBru is installed on this phone.</div>`;
+  h+=`<div style="text-align:center;font-size:12px;color:var(--muted);margin:18px 20px 0;line-height:1.5">${state.admin?'Admin &middot; ':''}${vis().length} spots on the map<br>lekkebru.com</div>`;
+  return h+tabbar()}
+function home(){return state.tab==='map'?mapScreen():state.tab==='saved'?savedView():state.tab==='more'?moreView():exploreView()}
+function oldHome(){
+  const P=partition(state.area),all=P.list.concat(P.unp);
+  const sel=state.sel?all.find(s=>s.id===state.sel):null;
+  const rest=orderRest(P.list.filter(s=>!sel||s.id!==sel.id));
+  const unp=P.unp.filter(s=>!sel||s.id!==sel.id);
+  let h=`<div class="top"><div class="wm">${logo()}Lekke<em>Bru</em></div><div style="display:flex;align-items:center"><span style="font-size:12px;color:var(--muted)">${state.admin?'Admin &middot; ':''}${vis().length} spots</span><button class="pill" data-owners="1">Owners</button></div></div>
+  <div class="hero" style="padding:12px 20px 0"><h1 style="font-size:21px">Where's the lekker coffee, <em>bru?</em></h1></div>
+  ${searchBox()}
+  ${locBanner()}<div class="tabs" style="padding-top:8px"><button class="tab" data-locate="1">${pinSVG()}Near me</button>${tabAreas().map(a=>`<button class="tab${a===state.area?' on':''}" data-area="${esc(a)}">${esc(a)}</button>`).join('')}</div>${geoCard()}${farCard()}${tickerHTML()}
+  <div class="mapwrap" id="mapslot"></div>
+  <div class="legend" style="padding-top:8px"><span class="lgi">${cupSVG('#1D6B4B')}Fixed shop</span><span class="lgi">${cupSVG('#BA7517')}Cart or kiosk</span><span class="lgi live">${cupSVG('#1D6B4B')}Steaming = open now</span><span class="lgi"><i></i>Not verified yet</span></div>`;
+  h+=sel?selCardHTML(sel):`<div class="prev">Tap a coffee cup on the map or a name below.</div>`;
+  h+=`<div class="list"><h2>${sel?'More spots':esc(state.area)+' spots'}</h2>`;
+  if(!rest.length&&!sel)h+='<div style="font-size:13px;color:var(--muted)">No pinned spots here yet.</div>';
+  rest.forEach(s=>{
+    h+=`<button class="item" data-pick="${s.id}">${cupIcon(s)}<span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(s.name)}</span>${s.owner?'<span class="tag-test">test</span>':''}${s.user?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}<br><span style="font-size:12px;color:var(--muted)">${typeLabel(s.type)}${state.me&&s.lat!=null?' &middot; '+kmText(s):''}${igOf(s)?' &middot; @'+esc(igOf(s)):''}</span>${statusChip(s.id)?' '+statusChip(s.id):''}</span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`});
+  if(unp.length){h+=`<h2 style="margin-top:16px">Needs a pin</h2><div style="font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.4">We found these online but nobody has pinned them yet. If you are there, open one and drop its pin.</div>`;
+    unp.forEach(s=>{h+=`<button class="item" data-pick="${s.id}"><span class="cupi">${cupSVG('#9A8F84')}</span><span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(s.name)}</span><span class="tag-test">found online</span><br><span style="font-size:12px;color:var(--muted)">${esc(s.addr||s.area)}</span></span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`})}
+  h+=`</div>`;
+  h+=`<div class="prev2" style="background:var(--green-l);border-color:#97C459"><div style="font-weight:500">Visited somewhere that is not on the map?</div><div class="blurb" style="margin-top:4px">Snap a photo, drop the pin, and let them know they are on LekkeBru.</div><button class="btn" data-addspot="1">Add a cart or shop</button> <button class="btn alt" data-invite="1">Invite friends</button></div>`;
+  const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
+  if(mine.length)h+=`<div class="prev2" style="background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">${state.admin?'Owner test carts (admin)':'Your owner view'}</div><div class="blurb" style="margin-top:4px">${state.admin?'Fictional carts for testing the owner tools. Only you can see them.':'Open your cart to manage it.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${mine.map(x=>`<button class="btn" data-owner="${x.id}">${esc(x.name)}</button>`).join('')}${state.admin?'':'<button class="btn alt" data-osignout="1">Sign out</button>'}</div></div>`;
+  if(claims.length&&!mine.length){const cl=claims[claims.length-1];h+=`<div class="prev2"><div style="font-weight:500">Registration sent</div><div class="blurb" style="margin-top:4px">We have your request for ${esc(cl.spot)}. We will WhatsApp you once we have checked it. Then sign in with your PIN.</div><button class="btn" data-ocheck="1">Check if I am approved</button></div>`}
+  h+=`<div class="foot">${sbOn()?(state.spotsOk?'Photos, Instagram handles and new spots you add are shared with everyone. Pins are saved on this phone only for now. Ratings are shared when you tap Share my rating.':'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.'):'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}<div style="margin-top:10px;font-size:11px">Map data &copy; OpenStreetMap contributors</div></div>`;
+  return h;
+}
+
+function gallery(s){
+  const items=galleryItems(s);
+  if(!items.length)return `<div class="photo ph"><div style="transform:scale(1.8)">${logo()}</div><div style="margin-top:10px;text-align:center;padding:0 24px">No photo yet. Be the first to add one.</div></div>`;
+  const idx=Math.min(state.mainIdx,items.length-1),cur=items[idx];
+  let h=`<img class="photo" src="${cur.src}" alt="" style="object-position:${s.owner?'50% 30%':'center'}" onerror="this.style.visibility='hidden'"/>`;
+  if(items.length>1)h+=`<div class="thumbs">${items.map((x,i)=>`<img class="th${i===idx?' on':''}" src="${x.src}" data-main="${i}" alt=""/>`).join('')}</div>`;
+  if(s.credit)h+=`<div class="note" style="margin-top:8px">${esc(s.credit)}</div>`;
+  if(cur.vis)h+=`<div class="note" style="margin-top:8px">${cur.shared?(mine.indexOf(cur.id)>-1?'Your photo':'Visitor photo'+(cur.author?' by '+esc(cur.author):'')):'Saved on this phone only'}${cur.tags.length?' &middot; with '+cur.tags.map(esc).join(', '):''} ${cur.shared?(mine.indexOf(cur.id)>-1?'':`<button class="clr" data-report="${cur.id}">Report</button>`):`<button class="clr" data-rmvph="${cur.i}">Remove</button>`}</div>`;
+  return h;
+}
+function menuView(v){
+  if(!v.menu.length&&!v.menuPhotos.length)return `<div class="sec"><h3>Menu</h3><div style="font-size:14px;color:var(--muted)">Menu coming soon.</div></div>`;
+  return `<div class="sec"><h3>Menu</h3>${v.menu.map(m=>`<div class="mrow"><span>${esc(m.n)}</span><b>${esc(m.p)}</b></div>`).join('')}${v.menuPhotos.map(x=>`<img src="${x}" alt="Menu" style="width:100%;border-radius:10px;border:0.5px solid var(--border);margin-top:10px"/>`).join('')}</div>`;
+}
+const PKEY2='lekkebru:opins';let ownerPins={};try{ownerPins=JSON.parse(localStorage.getItem(PKEY2)||'{}')}catch(e){ownerPins={}}
+function savePins(){try{localStorage.setItem(PKEY2,JSON.stringify(ownerPins))}catch(e){}}
+let vendSynced=false,lastPushed={},pushT=null,pushing=false;
+function vendData(v){return {open:!!v.open,openedAt:v.openedAt||null,lat:(typeof v.lat==='number'?v.lat:null),lng:(typeof v.lng==='number'?v.lng:null),locAt:v.locAt||null,special:v.special||null,about:v.about||'',roast:v.roast||'',beans:v.beans||'',flat:v.flat||'',menu:v.menu||[],menuPhotos:v.menuPhotos||[],photos:v.photos||[]}}
+function applyRoam(id){const sp=spot(id),v=vend(id);if(sp&&sp.pub&&sp.type==='mobile'&&typeof v.lat==='number'&&typeof v.lng==='number'&&v.lat>=-35.5&&v.lat<=-22&&v.lng>=16&&v.lng<=33.5){sp.lat=v.lat;sp.lng=v.lng;sp.roam=true}}
+function getPos(){return new Promise(res=>{if(!navigator.geolocation){res(null);return}navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res(null),{enableHighAccuracy:true,timeout:12000,maximumAge:30000})})}
+function markClaimed(id){const s=spot(id);if(s){s.owner=true;s.pub=true}return s}
+function mergeVendor(id,data){const v=vend(id);const dirty=lastPushed[id]!==undefined&&JSON.stringify(vendData(v))!==lastPushed[id];if(canOwner(id)&&dirty)return;
+  ['open','openedAt','special','about','roast','beans','flat','lat','lng','locAt'].forEach(k=>{if(k in data)v[k]=data[k]});applyRoam(id);['menu','menuPhotos','photos'].forEach(k=>{if(Array.isArray(data[k]))v[k]=data[k]});
+  lastPushed[id]=JSON.stringify(vendData(v));try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+async function syncVendors(){
+  try{
+    const rc=await fetch(sbBase()+'/rest/v1/claimed_spots?select=spot_id',{headers:sbH()});if(!rc.ok)return;
+    const ids=(await rc.json()).map(x=>x.spot_id);ids.forEach(markClaimed);
+    const rv=await fetch(sbBase()+'/rest/v1/vendor_data?select=spot_id,data',{headers:sbH()});if(!rv.ok)return;
+    const rows=await rv.json(),seen={};rows.forEach(x=>{seen[x.spot_id]=1;if(spot(x.spot_id))mergeVendor(x.spot_id,x.data||{})});
+    ids.forEach(id=>{if(!seen[id]&&lastPushed[id]===undefined)lastPushed[id]=JSON.stringify(vendData(vend(id)))});
+    vendSynced=true;
+  }catch(e){}
+}
+async function uploadVendorImg(id,dataUrl){try{const f=dataUrlToFile(dataUrl,'v.jpg');const safe=String(id).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,60);const path='vendor/'+safe+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';const up=await fetch(sbBase()+'/storage/v1/object/spot-photos/'+path,{method:'POST',headers:sbH({'Content-Type':'image/jpeg','x-upsert':'false'}),body:f});if(!up.ok)return null;return sbBase()+'/storage/v1/object/public/spot-photos/'+path}catch(e){return null}}
+function queueVendorPush(){if(!sbOn())return;clearTimeout(pushT);pushT=setTimeout(pushVendors,1500)}
+async function pushVendors(){
+  if(!sbOn()||!vendSynced||pushing)return;pushing=true;
+  try{for(const id of state.owned){const s=spot(id);if(!s||!s.pub)continue;const pin=ownerPins[id];if(!pin)continue;const v=vend(id);
+    for(const k of ['photos','menuPhotos']){for(let i=0;i<v[k].length;i++){if(String(v[k][i]).indexOf('data:')===0){const u=await uploadVendorImg(id,v[k][i]);if(u){v[k][i]=u;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}}}}
+    if([].concat(v.photos,v.menuPhotos).some(x=>String(x).indexOf('data:')===0))continue;
+    const js=JSON.stringify(vendData(v));if(lastPushed[id]===js)continue;
+    const r=await fetch(sbBase()+'/rest/v1/rpc/owner_set',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({p_spot:id,p_pin:pin,p_data:vendData(v)})});
+    if(r.ok){const t=await r.json();if(t==='ok')lastPushed[id]=js;else if(t==='bad'||t==='none'){toast('Your PIN no longer works. Sign in again.')}}
+  }}catch(e){}
+  pushing=false;
+}
+async function pinLogin(id,pin){
+  if(!sbOn()){toast('You need an internet connection to sign in');return false}
+  toast('Checking...');let t='';
+  try{const r=await fetch(sbBase()+'/rest/v1/rpc/owner_login',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({p_spot:id,p_pin:pin})});if(!r.ok){toast('Could not check right now. Try again');return false}t=await r.json()}catch(e){toast('No connection. Try again');return false}
+  if(t==='ok'){markClaimed(id);ownerPins[id]=pin;savePins();if(state.owned.indexOf(id)<0)state.owned.push(id);try{localStorage.setItem(OKEY,JSON.stringify(state.owned))}catch(e){}
+    vendSynced=false;await syncVendors();const sp=spot(id);state.page=null;state.oc='';state.area=sp?sp.area:state.area;toast('Signed in as the owner of '+(sp?sp.name:'your place'));openDetail(id,'owner','about');return true}
+  toast(t==='pending'?'Not approved yet. We will WhatsApp you when it is done.':t==='locked'?'Too many tries. Wait 15 minutes and try again.':t==='none'?'No registration found for that place.':'That PIN is not right.');return false}
+function ownerTools(s){
+  const v=vend(s.id),d=state.draft;
+  let h=`<div class="note" style="margin-top:12px"><b>Owner view.</b> This is what a cart owner manages. Switch to Customer view to see what the public sees.</div>${state.admin?'':'<div class="note" style="margin-top:6px">Signed in as the owner of this spot. <button class="clr" data-osignout="1">Sign out</button></div>'}
+  <div class="sec"><h3>Are you open?</h3><div class="two"><button class="tg${v.open?' on-open':''}" data-setopen="1">${s.pub&&s.type==='mobile'?'Open here now':'Open now'}</button><button class="tg${!v.open?' on-closed':''}" data-setopen="0">Closed</button></div><div class="ok" style="color:var(--muted)">${v.openedAt?'Last updated at '+hhmm(v.openedAt):'Not updated yet'}. Customers see this on the map pin and in the list.${s.pub&&s.type==='mobile'?'<br><b>Roaming cart:</b> when you tap Open here now, your pin moves to where you are standing. Allow location when your phone asks.':''}</div></div>
+  <div class="sec"><h3>Cover photo and photos</h3>
+    <div style="font-size:13px;color:var(--muted)">${v.photos.length?'The photo marked Cover is the first one customers see, on the map card and at the top of your page. Tap Make cover on any photo to change it.':'Customers currently see the default illustration. Add a photo and it becomes your cover.'} Up to 8 photos.</div>
+    <div class="tiles">${v.photos.map((x,i)=>`<div class="tilew"><div class="tile"><img src="${x}" alt="Cart photo"/><button class="x" data-delphoto="${i}" aria-label="Remove photo">x</button></div>${i===0?'<div class="cov">Cover</div>':`<button class="mk" data-cover="${i}">Make cover</button>`}</div>`).join('')}</div>
+    <label class="file">Add photos<input type="file" accept="image/*" multiple data-upload="photos"/></label>
+  </div>
+  <div class="sec"><h3>Today's special</h3>
+    <label style="margin-top:0">Name</label><input class="in" data-draft="stitle" value="${esc(d.stitle)}" placeholder="e.g. Honey cinnamon flat white"/>
+    <label>Description</label><textarea class="in" data-draft="sdesc" placeholder="One line that makes people walk over">${esc(d.sdesc)}</textarea>
+    <div class="grid2"><div><label>Price</label><input class="in" data-draft="sprice" value="${esc(d.sprice)}" placeholder="R__"/></div><div><label>Until</label><input class="in" type="time" data-draft="suntil" value="${esc(d.suntil)}"/></div></div>
+    <button class="btn" data-pub="1">Publish special</button>${v.special?' <button class="btn red" data-rmspecial="1">Remove special</button>':''}
+    ${v.special?`<div class="ok">Live now: ${specialLine(v)}</div>`:''}
+  </div>
+  <div class="sec"><h3>About your cart</h3>
+    <label style="margin-top:0">What should people know about you?</label>
+    <textarea class="in" data-vfield="about" placeholder="Your story, what makes your coffee special, where you usually park">${esc(v.about)}</textarea>
+  </div>
+  <div class="sec"><h3>Your coffee</h3>
+    <label style="margin-top:0">Roast used</label>
+    <div class="roasts">${ROASTS.map(x=>`<button class="rb${v.roast===x?' on':''}" data-vroast="${x}">${x}</button>`).join('')}</div>
+    <label>Roaster or beans</label><input class="in" data-vfield="beans" value="${esc(v.beans)}" placeholder="Which roaster or origin?"/>
+    <label>Price of a flat white</label><input class="in" data-vfield="flat" value="${esc(v.flat)}" placeholder="R__"/>
+  </div>
+  <div class="sec"><h3>Menu</h3>
+    <div style="font-size:13px;color:var(--muted)">Upload a photo of your menu board, and add items so people can see prices.</div>
+    <div class="tiles">${v.menuPhotos.map((x,i)=>`<div class="tile"><img src="${x}" alt="Menu photo"/><button class="x" data-delmenu="${i}" aria-label="Remove menu photo">x</button></div>`).join('')}</div>
+    <label class="file">Upload menu photo<input type="file" accept="image/*" data-upload="menu"/></label>
+    <div style="margin-top:14px">${v.menu.map((m,i)=>`<div class="mrow"><span>${esc(m.n)} <b>${esc(m.p)}</b></span><button class="clr" data-delitem="${i}">Remove</button></div>`).join('')||'<div style="font-size:13px;color:var(--muted)">No items yet.</div>'}</div>
+    <div class="grid2" style="margin-top:8px"><div><label>Item</label><input class="in" data-draft="iname" value="${esc(d.iname)}" placeholder="Flat white"/></div><div><label>Price</label><input class="in" data-draft="iprice" value="${esc(d.iprice)}" placeholder="R38"/></div></div>
+    <button class="btn alt" data-additem="1">Add item</button>
+  </div>
+  ${s.pub?'<div class="sec"><h3>Live for everyone</h3><div style="font-size:13px;color:var(--muted);line-height:1.45">Whatever you change here is saved and shown to everyone who opens LekkeBru. If you forget to close, you switch to Closed by yourself after 14 hours.</div></div>':'<div class="sec"><h3>Test data</h3><div style="font-size:13px;color:var(--muted)">Everything above is stored on this phone only.</div><button class="btn red" data-reset="1">Clear all test data for this cart</button></div>'}`;
+  return h;
+}
+
+function onlineCard(s){
+  const hh=hnd[s.id]||{},ig=igOf(s),fb=String(hh.fb||s.fb||'').replace(/[^A-Za-z0-9._-]/g,''),web=s.web;
+  let b='';
+  if(ig)b+=`<a class="btn" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Instagram @${esc(ig)}</a> `;
+  if(fb)b+=`<a class="btn alt" href="https://facebook.com/${fb}" target="_blank" rel="noopener">Facebook</a> `;
+  if(web)b+=`<a class="btn alt" href="https://${esc(web)}" target="_blank" rel="noopener">${esc(web)}</a> `;
+  const add=ig?'':`<label>Know their Instagram? Add it so people can tag them</label><div class="grid2"><input class="in" data-hf="1" value="${esc(state.hf)}" placeholder="@handle"/><button class="btn alt" style="margin:0" data-savehandle="${s.id}">Save</button></div>`;
+  return `<div class="sec"><h3>Find them online</h3>${b||'<div style="font-size:14px;color:var(--muted)">No social links yet.</div>'}${add}</div>`;
+}
+function addPhotoCard(s){
+  return `<div class="sec"><h3>Add your photo</h3><div style="font-size:13px;color:var(--muted);line-height:1.4">Snap it now or pick one from your phone. Tag the friends who were with you.${sbOn()?' Photos you add are visible to everyone, so please only share photos you are happy for others to see.':''}</div>
+  <label>Tag friends (names or @handles, separated by commas)</label><input class="in" data-tagin="1" value="${esc(state.tags)}" placeholder="e.g. Jannes, @jackie"/>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="file">Take a photo<input type="file" accept="image/*" capture="environment" data-upload="vphoto"/></label><label class="file alt">Choose from photos<input type="file" accept="image/*" multiple data-upload="vphoto"/></label></div>
+  ${false&&sbOn()?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="file">Record a video<input type="file" accept="video/*" capture="environment" data-upload="vvideo"/></label><label class="file alt">Choose a video<input type="file" accept="video/*" data-upload="vvideo"/></label></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Short clips only, about 15 seconds. Videos are visible to everyone.</div>`:''}
+  <button class="btn alt" data-tagshare="${s.id}">Tag and tell friends</button>
+  ${((vph[s.id]&&vph[s.id].length)||(hnd[s.id]&&hnd[s.id].ig))?`<button class="btn alt" data-sendcontrib="${s.id}">Send my photos and details to LekkeBru</button>`:''}</div>`;
+}
+function aboutTab(s,r,v){
+  let h='';
+  {const ev=lastEvent(s.id,TICKER_MS);if(ev)h+=`<div class="spec-strip" style="background:var(--green-l);color:var(--green-d);margin:12px 20px 0"><b>${esc(evText(ev))}</b> &middot; ${ago(ev.at)}</div>`}
+  if(s.imported)h+=`<div class="sp"><div class="eb">Welcome</div><div class="tt">Someone added ${esc(s.name)} to LekkeBru</div><div class="ds">Is this your place? Claim it for free to post your hours, specials and menu.</div><button class="btn" data-claim="${s.id}">Claim this spot</button></div>`;
+  if(s.src==='web')h+=`<div class="sec"><h3>Found online</h3><div style="font-size:14px;line-height:1.5">${s.info?esc(s.info)+'<br>':''}${s.addr?'<span style="color:var(--muted)">'+esc(s.addr)+'</span><br>':''}<span style="color:var(--muted);font-size:12px">Found online and not verified. Help out: pin it, add a photo and rate it.</span></div></div>`;
+  if(s.note)h+=`<div class="sec"><h3>Note from the person who added it</h3><div style="font-size:14px;line-height:1.45">${esc(s.note)}</div></div>`;
+  if(v&&v.about)h+=`<div class="sec"><h3>From the owner</h3><div style="font-size:15px;line-height:1.5">${esc(v.about)}</div></div>`;
+  if(v&&v.special)h+=`<div class="sp"><div class="eb">Today's special</div><div class="tt">${esc(v.special.title)}</div>${v.special.desc?`<div class="ds">${esc(v.special.desc)}</div>`:''}<div class="un">${v.special.price?esc(v.special.price):''}${v.special.price&&v.special.until?' · ':''}${v.special.until?'Until '+esc(v.special.until):''}</div></div>`;
+  if(s.lat==null)h+=`<div class="sec"><h3>Where is it?</h3><div style="font-size:14px;color:var(--muted);line-height:1.45">This spot has no pin yet. If you are there, drop the pin so others can find it.</div><button class="btn" data-pinit="${s.id}">Pin this spot</button> <a class="btn alt" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name+' '+(s.addr||s.area))}" target="_blank" rel="noopener">Find on Google Maps</a></div>`;
+  h+=onlineCard(s);
+  if(v)h+=menuView(v);
+  if(s.owner){
+    const bits=[v.roast&&['Roast',v.roast],v.beans&&['Beans',v.beans],v.flat&&['Flat white',v.flat]].filter(Boolean);
+    h+=`<div class="sec"><h3>The coffee</h3>${bits.length?bits.map(([k,x])=>`<div class="mrow"><span style="color:var(--muted)">${k}</span><b>${esc(x)}</b></div>`).join(''):'<div style="font-size:14px;color:var(--muted)">Not added yet.</div>'}</div>`;
+  }else{
+    h+=`<div class="sec"><h3>The coffee</h3><div style="font-size:12px;color:var(--muted);margin-bottom:6px">No owner has claimed this spot yet. Add what you know.</div>
+    <label style="margin-top:0">Roast used</label>
+    <div class="roasts">${ROASTS.map(x=>`<button class="rb${r.roast===x?' on':''}" data-roast="${x}">${x}</button>`).join('')}</div>
+    <label>Roaster or beans</label><input class="in" data-field="roaster" value="${esc(r.roaster)}" placeholder="Which roaster or origin?"/>
+    <label>Typical price for a flat white</label><input class="in" data-field="price" value="${esc(r.price)}" placeholder="R__"/></div>`;
+  }
+  h+=addPhotoCard(s);
+  h+=`<div class="sec"><h3>Opening hours</h3><div style="font-size:14px;color:var(--muted)">Not added yet.</div></div>`;
+  if(!s.owner)h+=`<div class="sec"><h3>Is this your place?</h3><div style="font-size:14px;color:var(--muted);line-height:1.4">Owners claim their spot for free to add hours, specials, a menu and photos.</div><button class="btn" data-claim="${s.id}">Claim this spot</button> <button class="btn alt" data-notify="${s.id}">Tell them they are on LekkeBru</button></div>`;
+  h+=`<div class="note">Want to know how others rate it? Open the Ratings tab.</div><div style="height:40px"></div>`;
+  return h;
+}
+function commHTML(id){const c=commRat[id];if(!c)return '';return `<div class="sec"><h3>What everyone thinks</h3><div style="font-size:12px;color:var(--muted);margin:2px 0 10px">Average from ${c.n} ${c.n===1?'person':'people'}</div>${CATS.filter(x=>c.avg[x[0]]!=null).map(x=>`<div style="margin-bottom:9px"><div class="rate-top" style="padding:0"><span>${x[1]}</span><span class="rate-val">${f1(c.avg[x[0]])}</span></div><div style="height:7px;border-radius:4px;background:var(--border);margin-top:4px;overflow:hidden"><div style="height:100%;width:${Math.max(3,c.avg[x[0]]*10)}%;background:var(--green);border-radius:4px"></div></div></div>`).join('')}</div>`}
+async function shareRating(id){const r=rec(id),sc={};CATS.forEach(c=>{if(typeof r.scores[c[0]]==='number')sc[c[0]]=r.scores[c[0]]});if(!Object.keys(sc).length){toast('Move a slider first, then share');return}try{const x=await fetch(sbBase()+'/rest/v1/ratings',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({spot_id:id,device:devId(),scores:sc})});if(x.ok){toast('Thanks! Your rating is shared');award('rate',id);sbBusy=false;loadShared()}else toast('Could not share yet. Ask Nardus to finish the ratings setup')}catch(e){toast('No connection. Try again')}}
+function ratingsTab(s,r){
+  const o=overall(s.id),hasDemo=!!DEMO[s.id];
+  let h=`<div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h3 style="margin:0">LekkeScore</h3><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">${hasDemo?'Demo scores for the test cart.':(commRat[s.id]?'The average of '+commRat[s.id].n+(commRat[s.id].n===1?' rating':' ratings')+' from LekkeBru visitors.':(o?'Your own rating so far. Tap Share my rating so others can see it.':'No ratings yet. Be the first to rate this spot.'))}</div></div><div style="text-align:right"><div class="big" id="ov">${o||'-'}</div><div id="ovb" style="margin-top:4px">${o?beans(o):''}</div></div></div></div>
+  ${commHTML(s.id)}<div class="sec"><h3>Rate this spot, out of 10</h3>`;
+  CATS.forEach(([k,lbl])=>{const u=r.scores[k],has=typeof u==='number',val=eff(s.id,k),none=val==null;
+    h+=`<div class="rate"><div class="rate-top"><span>${lbl}</span><span><span class="rate-val" id="v-${k}"${none?' style="color:var(--muted);font-weight:400;font-size:13px;font-family:DM Sans,sans-serif"':''}>${none?'Not rated':f1(val)}</span><span class="demo-tag" id="d-${k}"${(has||none)?' hidden':''}>demo</span></span></div><input type="range" min="0" max="10" step="0.5" value="${none?5:val}" data-cat="${k}"/><button class="clr" id="c-${k}" data-clear="${k}"${has?'':' hidden'}>${hasDemo?'Reset to demo':'Clear my rating'}</button></div>`});
+  h+=`</div><div class="sec"><h3>Your notes</h3><textarea class="in" data-field="notes" placeholder="What stood out? Best seat, best time, what to order">${esc(r.notes)}</textarea></div>
+  ${sbOn()?`<button class="btn" style="width:100%;margin-top:4px" data-shrate="${s.id}">Share my rating with everyone</button><div class="note">Your sliders stay on this phone until you tap the button. Sharing again replaces your earlier rating.</div>`:'<div class="note">Saved on this phone only for now.</div>'}`;
+  return h;
+}
+function detail(){
+  const s=spot(state.detail);
+  if(s.owner&&!s.pub&&!canOwner(s.id)){state.detail=null;return home()}
+  const r=rec(s.id),v=s.owner?vend(s.id):null,owner=s.owner&&canOwner(s.id)&&state.view==='owner',ig=igOf(s);
+  let h=`<div class="top"><button class="back" data-back="1">&larr; Back</button><div class="wm">${logo()}Lekke<em>Bru</em></div></div>`;
+  if(s.owner&&canOwner(s.id))h+=`<div class="seg"><button class="${owner?'on':''}" data-view="owner">Owner view</button><button class="${owner?'':'on'}" data-view="customer">Customer view</button></div>`;
+  h+=gallery(s);
+  h+=videosHTML(s);
+  h+=`<div class="ident"><h1>${esc(s.name)}${s.owner&&!s.pub?'<span class="tag-test">test cart</span>':''}${s.pub?'<span class="chip c-open" style="margin-left:6px;font-size:11px">Owner verified</span>':''}${s.user&&!s.pub?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}</h1><div style="margin-top:8px"><span class="chip ${s.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(s.type)}</span>${statusChip(s.id)}<span style="font-size:12px;color:var(--muted)">${esc(s.area)}${ig?' &middot; @'+esc(ig):''}</span>${overall(s.id)?`<div style="margin-top:8px"><button class="clr" data-tab="ratings" style="font-size:14px;color:var(--text);text-decoration:none">${beans(overall(s.id))} <b>${overall(s.id)}</b> &middot; ${commRat[s.id]?commRat[s.id].n+(commRat[s.id].n===1?' rating':' ratings'):'your rating so far'}</button></div>`:''}${s.pub&&s.type==='mobile'?`<div style="font-size:12px;color:var(--muted);margin-top:6px">Roaming cart. The pin moves to where they open${v&&v.locAt?' &middot; pin updated '+ago(v.locAt):''}.</div>`:''}</div></div>`;
+  if(owner)return h+ownerTools(s)+`<div class="sec" id="oacct"><h3>Account</h3><button class="btn alt" data-view="customer">View as a customer</button> <button class="btn alt" data-osignout="1">Sign out</button></div>`+ownerBar();
+  h+=s.lat!=null?`<a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11l18-8-8 18-2-8z"/></svg>Get directions</a>`:`<div class="twin"><button data-pinit="${s.id}" style="flex:1">No pin yet. Drop the pin</button></div>`;
+  h+=`<div class="twin"><button class="${isSaved(s.id)?'on':''}" data-save="${s.id}">${isSaved(s.id)?'&#9829; Saved':'&#9825; Save'}</button><button data-share="${s.id}">Share</button></div>`;
+  h+=`<div class="been"><h3>Been here, bru?</h3><div class="two"><button data-tab="ratings" style="color:var(--green)">Rate a visit</button><label class="file" style="margin:0;background:var(--card);color:var(--green);border:1px solid var(--border)">Add a photo<input type="file" accept="image/*" capture="environment" data-upload="vphoto" data-spot="${s.id}"/></label></div><button class="btn full" style="background:var(--green);margin-top:10px;width:100%" data-bought="${s.id}">I just bought a coffee</button></div>`;
+  h+=`<div class="seg"><button class="${state.dtab==='about'?'on':''}" data-tab="about">About</button><button class="${state.dtab==='ratings'?'on':''}" data-tab="ratings">Ratings</button></div>`;
+  return h+(state.dtab==='ratings'?ratingsTab(s,r):aboutTab(s,r,v))+tabbar();
+}
+
+function dist(la1,lo1,la2,lo2){const R=6371000,t=x=>x*Math.PI/180,a=Math.sin(t(la2-la1)/2)**2+Math.cos(t(la1))*Math.cos(t(la2))*Math.sin(t(lo2-lo1)/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
+function nearby(lat,lng,name){const n=name.trim().toLowerCase();return vis().filter(x=>(x.lat!=null&&dist(x.lat,x.lng,lat,lng)<60)||x.name.toLowerCase()===n).map(x=>x.name)}
+let _shortWarn=0;
+function parseLoc(str){str=String(str);const g=str.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);if(g)str=g[1]+','+g[2];if(/goo\.gl|maps\.app/i.test(str)&&Date.now()-_shortWarn>4000){_shortWarn=Date.now();toast('That short link has no location inside. Tap Use my current location instead.');return null}const m=String(str).match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})/);if(!m)return null;const la=+m[1],lo=+m[2];if(la<-35.5||la>-22||lo<16||lo>33.5){toast('That does not look like a South African location');return null}return [la,lo]}
+function spotLink(s){const base=SITE;if(String(s.id).indexOf('db-')===0)return base+'#spot='+encodeURIComponent(s.id);if(s.lat==null)return base;return base+'#s='+[s.name.replace(/~/g,'-'),s.type==='mobile'?'m':'f',s.area.replace(/~/g,'-'),s.lat.toFixed(5),s.lng.toFixed(5)].map(encodeURIComponent).join('~')}
+function notifyMsg(s){const ig=igOf(s);return `Hi${ig?' @'+ig:''}! I just added "${s.name}" to LekkeBru, a new app for finding great coffee around Strand, Gordon's Bay and Somerset West. You are on the map. Claim your listing for free to post your hours, today's specials and your menu: ${spotLink(s)}`}
+function waNum(c){if(!c||c.kind!=='whatsapp')return '';let d=String(c.val||'').replace(/\D/g,'');if(d.startsWith('0'))d='27'+d.slice(1);return d.length>=10?d:''}
+function igHandle(c){if(!c||c.kind!=='instagram')return '';return String(c.val||'').trim().replace(/^.*instagram\.com\//,'').replace(/^@/,'').replace(/[\/\s?].*$/,'').replace(/[^A-Za-z0-9._]/g,'')}
+function copyText(txt,done){const fb=()=>{const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand('copy');done&&done()}catch(e){toast('Could not copy')}t.remove()};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(()=>done&&done()).catch(fb)}else fb()}
+function newDraft(){return {mine:false,name:'',type:'fixed',area:state.far?'':(state.area||'Strand'),areaTouched:false,lat:null,lng:null,locText:'',photo:null,ig:'',ckind:'whatsapp',cval:'',note:'',dup:null,confirmDup:false}}
+function topBar(label){return `<div class="top"><button class="back" data-back="1">&larr; ${label}</button><div class="wm">${logo()}Lekke<em>Bru</em></div></div>`}
+function addView(){
+  const a=state.ad;
+  const opts=[...new Set(areas().concat(['Somerset West','Sea Point','Green Point','Mouille Point']))];
+  let h=topBar('Cancel')+`<div class="hero"><h1>Add a cart<br><em>or shop</em></h1><p>Standing at the spot? Tap <b>Take a photo here</b> and the pin drops itself.</p></div>`;
+  if(a.dup&&a.dup.length)h+=`<div class="sp"><div class="eb">Possible duplicate</div><div class="ds" style="margin:6px 0">Already on the map nearby: <b>${a.dup.map(esc).join(', ')}</b>. Is it the same place?</div><button class="btn" data-adddup="1">It is different, add anyway</button> <button class="btn alt" data-back="1">Cancel</button></div>`;
+  h+=`<div class="sec"><h3>Photo and location</h3>
+    ${a.photo?`<div class="tiles"><div class="tile"><img src="${a.photo}" alt="Photo"/><button class="x" data-rmaddphoto="1" aria-label="Remove photo">x</button></div></div>`:'<div style="font-size:13px;color:var(--muted);line-height:1.4">Take a photo right here. We grab your location at the same time.</div>'}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="file">${a.photo?'Retake photo':'Take a photo here'}<input type="file" accept="image/*" capture="environment" data-upload="addphoto" data-gpsafter="1"/></label><label class="file alt">Choose from photos<input type="file" accept="image/*" data-upload="addphoto"/></label></div>
+    <button class="btn alt" data-gps="1">Use my current location</button>
+    <label>Not at the spot? Paste a Google Maps location</label><input class="in" data-af="locText" value="${esc(a.locText)}" placeholder="-34.11, 18.82"/><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">In Google Maps, press and hold on the place, then copy the two numbers at the top of the screen. Short links (maps.app.goo.gl) cannot be read.</div>
+    ${a.lat!=null?`<div class="ok">Location set: ${a.lat.toFixed(5)}, ${a.lng.toFixed(5)}</div>`:'<div style="font-size:12px;color:var(--muted);margin-top:6px">Location not set yet.</div>'}
+  </div>
+  <div class="sec"><h3>The place</h3>
+    <label style="margin-top:0">Name</label><input class="in" data-af="name" value="${esc(a.name)}" placeholder="e.g. Sunrise Coffee Cart"/>
+    <label>What is it?</label><div class="roasts"><button class="rb${a.type==='fixed'?' on':''}" data-atype="fixed">Shop or cafe</button><button class="rb${a.type==='mobile'?' on':''}" data-atype="mobile">Cart, trailer or kiosk</button></div>
+    <label>Town or city</label><input class="in" list="areas-dl" data-af="area" value="${esc(a.area)}" placeholder="e.g. Strand, Hermanus, Sea Point" autocomplete="off"/><datalist id="areas-dl">${areas().map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+    <div style="font-size:12px;color:var(--muted);margin-top:4px">${a.lat!=null&&!a.area?'We could not match a nearby area, so type the town or city.':'Pick one from the list or type a new town or city.'}</div>
+    <label>Their Instagram (optional, so people can tag them)</label><input class="in" data-af="ig" value="${esc(a.ig)}" placeholder="@theirhandle"/>
+  </div>
+  <div class="sec"><h3>How can we reach them? (optional)</h3>
+    <div style="font-size:13px;color:var(--muted);line-height:1.4">Only used to tell them they have been added. Never shown to the public.</div>
+    <div class="roasts" style="margin-top:10px"><button class="rb${a.ckind==='whatsapp'?' on':''}" data-ckind="whatsapp">WhatsApp</button><button class="rb${a.ckind==='email'?' on':''}" data-ckind="email">Email</button><button class="rb${a.ckind==='instagram'?' on':''}" data-ckind="instagram">Instagram</button></div>
+    <input class="in" data-af="cval" value="${esc(a.cval)}" placeholder="${a.ckind==='whatsapp'?'082 123 4567':a.ckind==='email'?'name@example.com':'@theirhandle'}"/>
+  </div>
+  <div class="sec"><h3>Anything we should know? (optional)</h3><textarea class="in" data-af="note" placeholder="What you had, when you saw them open, where exactly they park">${esc(a.note)}</textarea></div>
+  <div class="sec"><label style="display:flex;gap:12px;align-items:center;font-size:15px;color:var(--text);margin:0"><input type="checkbox" data-amine="1" ${a.mine?'checked':''} style="width:22px;height:22px"/> I own or run this place</label><div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4">Tick this and we take you straight on to register it as yours.</div></div>
+  <div style="padding:16px 20px 40px"><button class="btn full" data-submitadd="1">Add to LekkeBru</button></div>`;
+  return h;
+}
+function pinView(){
+  const s=spot(state.pid),p=state.pn;
+  return topBar('Back')+`<div class="hero"><h1>Pin<br><em>${esc(s.name)}</em></h1><p>Help put it on the map. Stand at the spot and use your location, or paste a Google Maps link.</p></div>
+  <div class="sec"><h3>Where is it?</h3>
+    ${s.addr?`<div style="font-size:14px;color:var(--muted);margin-bottom:8px">${esc(s.addr)}</div>`:''}
+    <button class="btn" style="margin-top:0" data-pingps="1">Use my current location</button>
+    <a class="btn alt" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name+' '+(s.addr||s.area))}" target="_blank" rel="noopener">Find on Google Maps</a>
+    <label>Or paste a Google Maps link or coordinates</label><input class="in" data-pf="locText" value="${esc(p.locText)}" placeholder="https://maps.google.com/?q=-34.11,18.82"/>
+    ${p.lat!=null?`<div class="ok">Location set: ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</div>`:'<div style="font-size:12px;color:var(--muted);margin-top:6px">Location not set yet.</div>'}
+  </div>
+  <div style="padding:16px 20px 40px"><button class="btn full" data-savepin="1">Save the pin</button></div>`;
+}
+function notifyPanel(s){
+  const msg=notifyMsg(s),enc=encodeURIComponent(msg),ig0=igOf(s),c=cts[s.id]||(ig0?{kind:'instagram',val:'@'+ig0}:{kind:'whatsapp',val:''});
+  const wa=waNum(c),ig=igHandle(c);
+  let main;
+  if(wa)main=`<a class="btn" href="https://wa.me/${wa}?text=${enc}" target="_blank" rel="noopener">Send on WhatsApp</a>`;
+  else if(c.kind==='email'&&/.+@.+\..+/.test(c.val||''))main=`<a class="btn" href="mailto:${esc(c.val)}?subject=${encodeURIComponent('You are on LekkeBru')}&body=${enc}">Send by email</a>`;
+  else if(ig)main=`<a class="btn" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Open @${esc(ig)} on Instagram</a>`;
+  else main=`<a class="btn" href="https://wa.me/?text=${enc}" target="_blank" rel="noopener">Pick a contact on WhatsApp</a>`;
+  return `<div class="sec"><h3>Let ${esc(s.name)} know</h3>
+    <div style="font-size:14px;color:var(--muted);line-height:1.45">Send them this message. It tells them they are on the map and gives them a link to claim the listing for free.</div>
+    <div class="msgbox">${esc(msg)}</div>
+    ${main} <button class="btn alt" data-share="${s.id}">Share...</button> <button class="btn alt" data-copymsg="${s.id}">Copy message</button>
+    ${ig?'<div class="ok" style="color:var(--muted)">Instagram cannot pre-fill a message, so open their profile, then paste the copied message into a DM.</div>':''}
+  </div>
+  <div class="sec"><h3>Their contact (private)</h3>
+    <div class="roasts"><button class="rb${c.kind==='whatsapp'?' on':''}" data-nkind="whatsapp">WhatsApp</button><button class="rb${c.kind==='email'?' on':''}" data-nkind="email">Email</button><button class="rb${c.kind==='instagram'?' on':''}" data-nkind="instagram">Instagram</button></div>
+    <input class="in" data-nval="1" value="${esc(c.val)}" placeholder="${c.kind==='whatsapp'?'082 123 4567':c.kind==='email'?'name@example.com':'@theirhandle'}"/>
+    <button class="btn alt" data-nsave="1">Save contact</button>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4">Saved on this phone only. Never shown to the public.</div>
+  </div>`;
+}
+function notifyView(){
+  const s=spot(state.pid);
+  let h=topBar(state.justAdded?'Back to map':'Back');
+  h+=state.justAdded?`<div class="hero"><h1>Added.<br><em>Thanks, bru.</em></h1><p>${esc(s.name)} is on your map. Now let them know.</p></div>`:`<div class="hero"><h1>Let them<br><em>know</em></h1><p>Tell ${esc(s.name)} they are on LekkeBru.</p></div>`;
+  h+=`<div class="prev2" style="display:flex;gap:12px;align-items:center">${img(s,'thumb')}<div><div class="pv-name">${esc(s.name)}</div><div class="pv-sub">${typeLabel(s.type)} &middot; ${esc(s.area)}</div></div></div>`;
+  h+=notifyPanel(s);
+  h+=`<div style="padding:16px 20px 40px"><button class="btn full" data-seeadded="${s.id}">See it on the map</button></div>`;
+  return h;
+}
+function ownersView(){
+  const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
+  let h=topBar('Back')+`<div class="hero"><h1>Owners,<br><em>start here</em></h1><p>Run a coffee cart or shop? Get a free listing that you control.</p></div>
+  <div class="sec"><h3>New here?</h3><button class="btn full" style="margin-top:0" data-oreg="1">Register my cart or shop</button><div style="font-size:13px;color:var(--muted);margin-top:10px;line-height:1.45">Takes about a minute. You choose a PIN, we check it is really yours, then you sign in.</div></div>
+  <div class="sec"><h3>Already registered?</h3><button class="btn alt full" style="margin-top:0" data-osignin="1">Sign in</button></div>`;
+  if(mine.length)h+=`<div class="sec"><h3>You are signed in</h3><div style="display:flex;gap:8px;flex-wrap:wrap">${mine.map(x=>`<button class="btn" data-owner="${x.id}">Open ${esc(x.name)}</button>`).join('')}${state.admin?'':'<button class="btn alt" data-osignout="1">Sign out</button>'}</div></div>`;
+  h+=`<div class="sec"><h3>What owners can do</h3><div style="font-size:14px;line-height:1.8;color:var(--text)">Say when you are open<br>Post today's special<br>Upload your menu and photos<br>Choose the cover photo people see first</div></div><div style="height:40px"></div>`;
+  return h;
+}
+function sres(q){q=String(q||'').trim().toLowerCase();if(q.length<2)return '';const m=vis().filter(x=>x.pub&&x.name.toLowerCase().indexOf(q)>-1).slice(0,6);if(!m.length)return '<div style="font-size:13px;color:var(--muted);margin-top:10px">No approved place with that name yet. Use <b>Check if I am approved</b> on the phone you registered with.</div>';return '<div style="margin-top:10px">'+m.map(x=>`<button class="item" data-spick="${x.id}"><span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:500">${esc(x.name)}</span><br><span style="font-size:12px;color:var(--muted)">${esc(x.area)}</span></span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`).join('')+'</div>'}
+function signinView(){
+  const so=state.so||(state.so={q:'',pid:null,pin:''}),sp=so.pid?spot(so.pid):null;
+  let h=topBar('Back')+`<div class="hero"><h1>Owner<br><em>sign in</em></h1><p>Find your place and type your PIN.</p></div>`;
+  h+=`<div class="sec"><h3>Your place</h3>`+(sp?`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-size:16px;font-weight:500">${esc(sp.name)}</div><div style="font-size:12px;color:var(--muted)">${esc(sp.area)}</div></div><button class="clr" data-schange="1">Change</button></div>`:`<input class="in" style="font-size:16px" data-sq="1" value="${esc(so.q)}" placeholder="Start typing the name" autocomplete="off"/><div id="sres">${sres(so.q)}</div>`)+`</div>
+  <div class="sec"><h3>Your PIN</h3><input class="in" type="password" style="font-size:18px" data-opin="1" value="${esc(so.pin)}" placeholder="Your PIN" autocapitalize="none" autocomplete="current-password"/><button class="btn full" style="margin-top:12px" data-opinsubmit="1">Sign in</button>
+  <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4">Forgot your PIN? Message Nardus on WhatsApp.</div></div>
+  <div class="sec"><h3>Not registered yet?</h3><button class="btn alt" style="margin-top:0" data-oreg="1">Register my cart or shop</button></div>
+  <div class="sec"><h3>Have a test access code?</h3><input class="in" style="font-size:18px;letter-spacing:1px" data-oc="1" value="${esc(state.oc)}" placeholder="xxxxx-xxxxx" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"/><button class="btn alt full" style="margin-top:12px" data-osubmit="1">Use test code</button></div>`;
+  return h;
+}
+function stepDots(n){return `<div style="display:flex;gap:6px;align-items:center;margin:4px 20px 0;font-size:12px;color:var(--muted)">${[1,2,3].map(i=>`<span style="width:${i===n?22:8}px;height:8px;border-radius:4px;background:${i<=n?'var(--green)':'var(--border)'}"></span>`).join('')}<span style="margin-left:6px">Step ${n} of 3</span></div>`}
+function rres(q){
+  q=String(q||'').trim().toLowerCase();
+  if(q.length<2)return '<div style="font-size:13px;color:var(--muted);margin-top:10px">Type at least 2 letters.</div>';
+  const m=vis().filter(x=>!x.owner&&x.name.toLowerCase().indexOf(q)>-1).slice(0,8);
+  if(!m.length)return '<div style="font-size:13px;color:var(--muted);margin-top:10px">No match yet. It may not be on the map, so add your place first (below).</div>';
+  return '<div style="margin-top:10px">'+m.map(x=>`<button class="item" data-rpick="${x.id}"><span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:500">${esc(x.name)}</span><br><span style="font-size:12px;color:var(--muted)">${esc(x.area)}</span></span><span style="color:var(--muted);font-size:20px">&rsaquo;</span></button>`).join('')+'</div>';
+}
+function regMsg(){
+  const g=state.rg,s=spot(g.pid);
+  return `Hi LekkeBru! I would like to register my cart or shop.\nPlace: ${s.name} (${s.area})\nName: ${g.name.trim()} (${g.role})\nContact: ${g.contact.trim()}\n${spotLink(s)}`.replace(/\\n/g,'\n');
+}
+function claimView(){
+  const g=state.rg,s=g.pid?spot(g.pid):null;
+  const back=(g.step===2)?`<button class="back" data-rback="1">&larr; Back</button>`:`<button class="back" data-back="1">&larr; ${g.step===3?'Close':'Cancel'}</button>`;
+  let h=`<div class="top">${back}<div class="wm">${logo()}Lekke<em>Bru</em></div></div>`;
+  if(g.step===1){
+    return h+`<div class="hero"><h1>Find your<br><em>cart or shop</em></h1><p>Type its name, then tap it when it appears.</p></div>${stepDots(1)}
+    <div class="sec"><input class="in" style="font-size:16px" data-rq="1" value="${esc(g.q)}" placeholder="Start typing the name" autocomplete="off"/><div id="rres">${rres(g.q)}</div></div>
+    <div class="sec"><h3>Not on the list?</h3><div style="font-size:14px;line-height:1.45;color:var(--muted)">Add your place to the map first. It takes a minute, then you carry straight on.</div><button class="btn" data-addspot="1" data-mine="1">Add my place first</button></div><div style="height:40px"></div>`;
+  }
+  if(g.step===2&&s){
+    return h+`<div class="hero"><h1>Almost<br><em>there</em></h1><p>Two quick details so we can send your access code.</p></div>${stepDots(2)}
+    <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px">You are registering</div><div style="font-size:16px;font-weight:500;margin-top:2px">${esc(s.name)}</div><div style="font-size:12px;color:var(--muted)">${esc(s.area)}</div></div><button class="clr" data-rback="1">Change</button></div></div>
+    <div class="sec"><label style="margin-top:0">Your name</label><input class="in" data-rf="name" value="${esc(g.name)}" placeholder="Your name" autocomplete="name"/>
+    <label>WhatsApp number or email</label><input class="in" data-rf="contact" value="${esc(g.contact)}" placeholder="082 123 4567 or name@example.com" autocomplete="off"/>
+    <label>Choose a PIN (at least 6 characters)</label><input class="in" data-rf="pin" type="password" value="${esc(g.pin||'')}" placeholder="You will use this to sign in" autocomplete="new-password" autocapitalize="none"/><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">Pick something you will remember. Do not share it.</div>
+    <label>I am the</label><div class="roasts">${['Owner','Manager','Staff'].map(r=>`<button class="rb${g.role===r?' on':''}" data-rrole="${r}">${r}</button>`).join('')}</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4">We only use this to contact you about your listing.</div></div>
+    <div style="padding:16px 20px 40px"><button class="btn full" data-rsubmit="1">Send my registration</button></div>`;
+  }
+  if(g.step===3&&s){
+    const msg=regMsg(),enc=encodeURIComponent(msg);
+    const wa=REG_WHATSAPP?`https://wa.me/${REG_WHATSAPP}?text=${enc}`:`https://wa.me/?text=${enc}`;
+    return h+`<div class="hero"><h1>You are<br><em>registered</em></h1><p>One last tap: send us your request so we can check it.</p></div>${stepDots(3)}
+    <div class="sec"><h3>Send your request</h3><a class="btn full" style="margin-top:0" href="${wa}" target="_blank" rel="noopener">Send on WhatsApp</a>${REG_EMAIL?`<a class="btn alt full" style="margin-top:8px" href="mailto:${esc(REG_EMAIL)}?subject=${encodeURIComponent('LekkeBru owner registration')}&body=${enc}">Send by email</a>`:''}<button class="btn alt full" style="margin-top:8px" data-rshare="1">Share another way</button>${REG_WHATSAPP?'':'<div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4">Choose LekkeBru in your contacts when WhatsApp opens.</div>'}</div>
+    <div class="sec"><h3>What happens next</h3><div style="font-size:14px;line-height:1.7"><b>1.</b> We check it is really your place.<br><b>2.</b> We approve you and WhatsApp you.<br><b>3.</b> Sign in with your PIN and run your page.</div><button class="btn" data-ocheck="1">Check if I am approved</button></div>
+    
+    <div style="padding:16px 20px 40px"><button class="btn alt full" data-back="1">Done</button></div>`;
+  }
+  state.page=null;return home();
+}
+function importFromHash(){
+  const m=location.hash.match(/^#s=([^&\s]+)$/);if(!m)return;
+  try{
+    const parts=m[1].split('~').map(decodeURIComponent);if(parts.length!==5)return;
+    const name=String(parts[0]).trim().slice(0,60),area=String(parts[2]).trim().slice(0,30),type=parts[1]==='m'?'mobile':'fixed',lat=+parts[3],lng=+parts[4];
+    if(!name||!area||!isFinite(lat)||!isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;
+    let sp=vis().find(x=>x.name.toLowerCase()===name.toLowerCase()&&x.lat!=null&&dist(x.lat,x.lng,lat,lng)<150);
+    if(!sp){sp={id:'u-'+Date.now().toString(36),name,type,area,lat,lng,user:true,imported:true,addedAt:Date.now()};SPOTS.push(sp);saveSpots()}
+    state.area=sp.area;state.detail=sp.id;state.view='customer';state.dtab='about';state.mainIdx=0;
+  }catch(e){}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+}
+async function submitAdd(){
+  if(state.adding)return;
+  const a=state.ad,name=a.name.trim();
+  if(!name){toast('Add a name first');return}
+  const area=normArea(a.area);
+  if(!area){toast('Type the town or city');return}
+  if(a.lat==null){toast('Set the location first');return}
+  if(!a.confirmDup){const dups=nearby(a.lat,a.lng,name);if(dups.length){a.dup=dups;render();window.scrollTo(0,0);return}}
+  state.adding=true;
+  const sp={id:'u-'+Date.now().toString(36),name:name.slice(0,60),type:a.type,area:area,lat:a.lat,lng:a.lng,user:true,addedAt:Date.now(),note:a.note.trim().slice(0,300)};
+  const ig=a.ig.trim().replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');if(ig)sp.ig=ig;
+  let sharedOk=false;
+  if(sbOn()){
+    toast('Adding...');
+    const did=await shareSpot(sp);
+    if(did){
+      sp.id='db-'+did;sp.shared=true;sharedOk=true;SPOTS.push(sp);award('add',sp.id);
+      if(a.photo){const row=await uploadShared(sp.id,a.photo,[],null);if(row){(shared[sp.id]=shared[sp.id]||[]).push(row);mine.push(row.id);saveMine()}else{vph[sp.id]=[{src:a.photo,tags:[],at:Date.now()}];saveVph()}}
+    }
+  }
+  if(!sharedOk){
+    if(a.photo)sp.photo=a.photo;
+    SPOTS.push(sp);
+    if(!saveSpots()){SPOTS.pop();state.adding=false;toast('Phone storage is full. Remove the photo and try again.');return}
+    award('add',sp.id);
+  }
+  state.adding=false;
+  if(a.cval.trim()){cts[sp.id]={kind:a.ckind,val:a.cval.trim()};saveCts()}
+  toast(sharedOk?'Added for everyone':(sbOn()?'Saved on this phone only. It will be shared once the connection is ready.':'Saved on this phone'));
+  state.areaChosen=true;
+  if(a.mine){state.rg={step:2,q:'',pid:sp.id,name:'',role:'Owner',contact:''};state.page='claim';state.area=sp.area;state.sel=sp.id;window.scrollTo(0,0);render();return}
+  state.area=sp.area;state.sel=sp.id;state.page='notify';state.pid=sp.id;state.justAdded=true;lastFit=null;window.scrollTo(0,0);render();
+}
+function useGPS(tgt){
+  if(!navigator.geolocation){toast('Location is not available on this device');return}
+  toast('Finding you...');
+  navigator.geolocation.getCurrentPosition(p=>{const o=state[tgt];if(!o)return;o.lat=p.coords.latitude;o.lng=p.coords.longitude;o.locText='';if(tgt==='ad')suggestArea(o);render()},()=>toast('Could not get your location. Paste a Google Maps link instead.'),{enableHighAccuracy:true,timeout:12000});
+}
+async function askAdmin(){
+  if(state.admin){toast('Admin is already on');return}
+  const c=prompt('Admin passcode');if(!c)return;
+  if(await checkAdmin(c)){state.admin=true;try{localStorage.setItem(AKEY,'1')}catch(e){}toast('Admin unlocked');render()}else toast('Wrong passcode');
+}
+let wmTaps=[];
+async function ownerLogin(fromLink){
+  const code=state.oc.trim();if(!code){toast('Type your access code');return}
+  toast('Checking...');
+  for(const id of Object.keys(OWNERS)){
+    if(await verifyCode(code,OWNERS[id].salt,OWNERS[id].hash)){
+      if(state.owned.indexOf(id)<0)state.owned.push(id);
+      try{localStorage.setItem(OKEY,JSON.stringify(state.owned))}catch(e){}
+      const sp=spot(id);state.page=null;state.oc='';state.area=sp.area;state.sel=null;
+      toast('Signed in as owner of '+sp.name);openDetail(id,'owner','about');return;
+    }
+  }
+  toast('That code was not recognised');if(fromLink){state.page='osignin';render()}
+}
+function tickerHTML(){
+  const evs=recentEvents(TICKER_MS).slice(0,2);if(!evs.length)return '';
+  return `<div style="margin:10px 20px 0;display:flex;flex-direction:column;gap:6px">${evs.map(e=>{const sp=spot(e.spot_id);return `<button class="item" style="margin:0;border-color:#97C459;background:var(--green-l)" data-evpick="${e.spot_id}"><span class="num" style="background:#17A05B;animation:blinkdot 1s ease-in-out infinite">&nbsp;</span><span style="flex:1;min-width:0"><span style="font-size:14px;font-weight:500">${esc(evText(e))}</span><br><span style="font-size:12px;color:var(--muted)">${esc(sp.name)} &middot; ${ago(e.at)}</span></span></button>`}).join('')}</div>`;
+}
+function boughtView(){
+  const g=state.bg,s=spot(g.pid);
+  return topBar('Cancel')+`<div class="hero"><h1>I just bought<br><em>a coffee</em></h1><p>At ${esc(s.name)}. Post a photo and the pin flashes green for everyone.</p></div>
+  <div class="sec"><label style="margin-top:0">Your first name</label><input class="in" data-bn="name" value="${esc(g.name)}" placeholder="e.g. Christo" autocomplete="given-name"/>
+  <h3 style="margin-top:16px">Photo (optional)</h3>
+  ${g.photo?`<div class="tiles"><div class="tile"><img src="${g.photo}" alt="Your photo"/><button class="x" data-bnrm="1" aria-label="Remove photo">x</button></div></div>`:'<div style="font-size:13px;color:var(--muted)">Snap your coffee.</div>'}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="file" style="margin-top:0">${g.photo?'Retake':'Take a photo'}<input type="file" accept="image/*" capture="environment" data-upload="bphoto"/></label><label class="file alt" style="margin-top:0">Choose from photos<input type="file" accept="image/*" data-upload="bphoto"/></label></div>
+  <label>Tag friends (optional)</label><input class="in" data-bn="tags" value="${esc(g.tags)}" placeholder="Jannes, @jackie"/></div>
+  <div style="padding:16px 20px 40px"><button class="btn full" style="background:var(--green)" data-bnpost="1">Post it</button></div>`;
+}
+async function postBought(){
+  if(state.posting)return;const g=state.bg;
+  const nm=String(g.name||'').trim().slice(0,30);if(!nm){toast('Add your first name');return}
+  state.posting=true;toast('Posting...');
+  try{localStorage.setItem('lekkebru:name',nm)}catch(e){}
+  const sp=spot(g.pid),tags=String(g.tags||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,6).map(x=>x.slice(0,30));
+  let sharedPhoto=false;
+  if(g.photo){
+    if(sbOn()){const row=await uploadShared(sp.id,g.photo,tags,nm);if(row){(shared[sp.id]=shared[sp.id]||[]).push(row);mine.push(row.id);saveMine();sharedPhoto=true;state.jp={id:sp.id,src:row.src,tags}}}
+    if(!sharedPhoto){vph[sp.id]=vph[sp.id]||[];vph[sp.id].push({src:g.photo,tags,at:Date.now()});if(saveVph())state.jp={id:sp.id,src:g.photo,tags}}
+  }
+  const ev={id:'l-'+Date.now(),spot_id:sp.id,name:nm,has_photo:!!g.photo,at:Date.now()};
+  let sharedEv=false;
+  if(sbOn()){try{const r=await fetch(sbBase()+'/rest/v1/checkins',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({spot_id:sp.id,name:nm,has_photo:!!g.photo})});if(r.ok){const row=(await r.json())[0];if(row&&row.id){ev.id=row.id;sharedEv=true}}}catch(e){}}
+  if(sharedEv)liveShared.unshift(ev);else{liveLocal.push(ev);saveLive()}
+  award('bought',sp.id);if(g.photo)award('photo',sp.id);
+  state.posting=false;state.page=null;state.detail=null;state.bg=null;selectSpot(sp.id);
+  toast(sharedEv?'Posted! The pin is flashing green for everyone':'Posted on this phone only. It flashes for everyone once sharing is connected');
+}
+function render(){
+  const y=window.scrollY;
+  document.getElementById('app').innerHTML=state.page==='bought'?boughtView():state.page==='owners'?ownersView():state.page==='osignin'?signinView():state.page==='add'?addView():state.page==='pin'?pinView():state.page==='notify'?notifyView():state.page==='claim'?claimView():state.detail?detail():home();
+  window.scrollTo(0,y);
+  mountMap();
+}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
+function exportAll(){
+  const out={};
+  Object.keys(db).forEach(id=>{const r=db[id],o={};
+    if(Object.keys(r.scores).length)o.scores=r.scores;
+    ['roast','roaster','price','notes'].forEach(k=>{if(r[k])o[k]=r[k]});
+    if(r.vendor){const v=r.vendor;o.vendor={open:v.open,special:v.special,about:v.about,roast:v.roast,beans:v.beans,flat:v.flat,menu:v.menu,photoCount:v.photos.length,menuPhotoCount:v.menuPhotos.length}}
+    if(Object.keys(o).length)out[id]=o});
+  const full={};
+  if(Object.keys(out).length)full.ratings=out;
+  const added=SPOTS.filter(x=>x.user&&!x.shared).map(x=>({name:x.name,type:x.type,area:x.area,lat:x.lat,lng:x.lng,ig:x.ig||'',note:x.note||'',hasPhoto:!!x.photo,imported:!!x.imported}));
+  if(added.length)full.addedSpots=added;
+  const vp={};Object.keys(vph).forEach(id=>{if(vph[id]&&vph[id].length)vp[id]=vph[id].map(q=>({tags:q.tags||[],at:q.at}))});
+  if(Object.keys(vp).length)full.visitorPhotos=vp;
+  if(Object.keys(hnd).length)full.handles=hnd;
+  if(Object.keys(pins).length)full.pins=pins;
+  if(Object.keys(cts).length)full.contacts=cts;
+  if(claims.length)full.claims=claims;
+  const txt=JSON.stringify(full,null,2);
+  const fallback=()=>{const e=document.getElementById('exp');if(e)e.innerHTML=`<textarea class="in" rows="8" style="margin-top:10px" readonly>${esc(txt)}</textarea>`;const t=e&&e.querySelector('textarea');if(t){t.focus();t.select()}};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(()=>toast('Copied')).catch(fallback)}else fallback();
+}
+function shrink(file,max,q){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
+function openDetail(id,view,tab){state.detail=id;state.view=view||'customer';state.dtab=tab||'about';state.mainIdx=0;{const sp0=spot(id),ev0=sp0?lastEvent(id,TICKER_MS):null;if(ev0&&ev0.has_photo){const n0=galleryItems(sp0).length;if(n0>1)state.mainIdx=n0-1}}state.tags='';state.hf='';initDraft(id);window.scrollTo(0,0);render()}
+
+document.addEventListener('click',async e=>{
+  if(state.qOpen&&!e.target.closest('.searchwrap'))closeSearch();
+  if(e.target.closest('.wm')){const now=Date.now();wmTaps=wmTaps.filter(t=>now-t<4000);wmTaps.push(now);if(wmTaps.length>=5){wmTaps=[];askAdmin()}return}
+  const t=e.target.closest('[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-ocheck],[data-opinsubmit],[data-spick],[data-schange],[data-nav],[data-save],[data-areapick],[data-install],[data-noinst],[data-chip],[data-share],[data-onav],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
+  if(!t)return;
+  const d=t.dataset,id=state.detail;
+  if(d.nav){state.tab=d.nav;state.detail=null;state.page=null;window.scrollTo(0,0);render()}
+  else if(d.save){toggleSave(d.save);const y=window.scrollY;render();window.scrollTo(0,y)}
+  else if(d.areapick!==undefined){state.tab='explore';state.detail=null;state.page=null;render();window.scrollTo(0,0);const i=document.querySelector('.sbox input');if(i)i.focus()}
+  else if(d.install!==undefined){if(deferredInstall){deferredInstall.prompt();deferredInstall=null}}
+  else if(d.noinst!==undefined){try{localStorage.setItem('lekkebru:noinst','1')}catch(e){}render()}
+  else if(d.chip){state.filter=d.chip;render()}
+  else if(d.share){const sp=spot(d.share);if(sp)shareText('Check out '+sp.name+' on LekkeBru: '+spotLink(sp))}
+  else if(d.onav){const k=d.onav;if(k==='home')window.scrollTo({top:0,behavior:'smooth'});else{const key=k==='spot'?'About your cart':k==='uploads'?'Cover photo and photos':'Account';const h3=[...document.querySelectorAll('h3')].find(x=>x.textContent.trim()===key);if(h3)h3.scrollIntoView({behavior:'smooth',block:'start'})}}
+  else if(d.pin||d.pick){selectSpot(d.pin||d.pick)}
+  else if(d.selclear!==undefined){state.sel=null;render()}
+  else if(d.addspot!==undefined){state.ad=newDraft();if(t.dataset.geo&&state.geoView){state.ad.area=normArea(state.geoView.name);state.ad.areaTouched=true}if(t.dataset.mine)state.ad.mine=true;if(t.dataset.here&&state.me){state.ad.lat=state.me.lat;state.ad.lng=state.me.lng;suggestArea(state.ad)}state.page='add';window.scrollTo(0,0);render()}
+  else if(d.atype){state.ad.type=d.atype;render()}
+  else if(d.ckind){state.ad.ckind=d.ckind;render()}
+  else if(d.gps!==undefined)useGPS('ad');
+  else if(d.adddup!==undefined){state.ad.confirmDup=true;state.ad.dup=null;submitAdd()}
+  else if(d.submitadd!==undefined)submitAdd();
+  else if(d.rmaddphoto!==undefined){state.ad.photo=null;render()}
+  else if(d.seeadded){state.page=null;state.justAdded=false;state.detail=null;selectSpot(d.seeadded)}
+  else if(d.notify){state.pid=d.notify;state.justAdded=false;state.page='notify';window.scrollTo(0,0);render()}
+  else if(d.nkind){cts[state.pid]=cts[state.pid]||{kind:d.nkind,val:''};cts[state.pid].kind=d.nkind;saveCts();render()}
+  else if(d.nsave!==undefined){saveCts();render();toast('Contact saved')}
+  else if(d.copymsg){copyText(notifyMsg(spot(d.copymsg)),()=>toast('Message copied'))}
+  else if(d.share){const sp=spot(d.share),msg=notifyMsg(sp);if(navigator.share){navigator.share({title:'LekkeBru',text:msg}).catch(()=>{})}else copyText(msg,()=>toast('Message copied'))}
+  else if(d.pinit){state.pid=d.pinit;state.pn={lat:null,lng:null,locText:''};state.page='pin';window.scrollTo(0,0);render()}
+  else if(d.pingps!==undefined)useGPS('pn');
+  else if(d.savepin!==undefined){const sp=spot(state.pid),p=state.pn;if(p.lat==null){toast('Set the location first');return}sp.lat=p.lat;sp.lng=p.lng;pins[sp.id]={lat:p.lat,lng:p.lng};savePins();state.page=null;state.detail=null;selectSpot(sp.id);toast('Pinned. Thanks!')}
+  else if(d.lock!==undefined){state.admin=false;try{localStorage.removeItem(AKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!spot(state.detail).pub&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!spot(state.sel).pub&&!canOwner(state.sel))state.sel=null;render();toast('Admin locked')}
+  else if(d.savehandle){const v=String(state.hf||'').trim().replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');if(!v){toast('Type a handle first');return}hnd[d.savehandle]=hnd[d.savehandle]||{};hnd[d.savehandle].ig=v;saveHnd();state.hf='';render();toast('Handle saved');shareHandle(d.savehandle,v).then(ok=>{if(ok){hnd[d.savehandle].sent=true;saveHnd();render()}})}
+  else if(d.tagshare){const sp=spot(d.tagshare),tg=state.tags.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6),ig=igOf(sp);shareText((tg.length?'I tagged '+tg.join(', ')+' at ':'Look what I found: ')+sp.name+(ig?' (@'+ig+')':'')+' on LekkeBru, a new app for finding great coffee around Strand, Gordon\'s Bay and Somerset West. See it here: '+spotLink(sp))}
+  else if(d.rmvph!==undefined){const arr=vph[id]||[];arr.splice(parseInt(d.rmvph,10),1);saveVph();state.mainIdx=0;render()}
+  else if(d.invite!==undefined){shareText('Hey! I am using LekkeBru to find lekker coffee around Strand, Gordon\'s Bay and Somerset West, and to add the carts and shops I find. Join me: '+SITE)}
+  else if(d.open){openDetail(d.open,'customer','about')}
+  else if(d.rate){openDetail(d.rate,'customer','ratings')}
+  else if(d.tab){state.dtab=d.tab;render()}
+  else if(d.cover!==undefined){const ph=vend(id).photos,i=parseInt(d.cover,10);ph.unshift(ph.splice(i,1)[0]);state.mainIdx=0;save();render();toast('Cover photo changed')}
+  else if(d.vroast){const v=vend(id);v.roast=v.roast===d.vroast?'':d.vroast;save();render()}
+  else if(d.owner!==undefined){const oid=(d.owner&&d.owner!=='1')?d.owner:'narries-brew';if(!canOwner(oid))return;state.area=spot(oid).area;openDetail(oid,'owner','about')}
+  else if(d.jpshare!==undefined){const j=state.jp;if(!j)return;const sp=spot(j.id),ig=igOf(sp);shareText((j.tags.length?'I tagged '+j.tags.join(', ')+' at ':'Look what I found: ')+sp.name+(ig?' (@'+ig+')':'')+' on LekkeBru, a new app for finding great coffee around Strand, Gordon\'s Bay and Somerset West. See it here: '+spotLink(sp))}
+  else if(d.report){reportPhoto(d.report)}
+  else if(d.bought){let nm='';try{nm=localStorage.getItem('lekkebru:name')||''}catch(e){}state.bg={pid:d.bought,name:nm,photo:null,tags:''};state.page='bought';window.scrollTo(0,0);render()}
+  else if(d.bnrm!==undefined){state.bg.photo=null;render()}
+  else if(d.bnpost!==undefined){postBought()}
+  else if(d.evpick){const sp=spot(d.evpick);if(!sp)return;state.page=null;openDetail(d.evpick,'customer','about')}
+  else if(d.sendcontrib){sendContrib(d.sendcontrib==='all'?null:d.sendcontrib)}
+  else if(d.owners!==undefined){state.page='owners';window.scrollTo(0,0);render()}
+  else if(d.oreg!==undefined){state.rg={step:1,q:'',pid:null,name:'',role:'Owner',contact:'',pin:''};state.page='claim';window.scrollTo(0,0);render()}
+  else if(d.claim){state.rg={step:2,q:'',pid:d.claim,name:'',role:'Owner',contact:''};state.page='claim';window.scrollTo(0,0);render()}
+  else if(d.rpick){state.rg.pid=d.rpick;state.rg.step=2;window.scrollTo(0,0);render()}
+  else if(d.rback!==undefined){state.rg.step=Math.max(1,state.rg.step-1);window.scrollTo(0,0);render()}
+  else if(d.rrole){state.rg.role=d.rrole;render()}
+  else if(d.rsubmit!==undefined){const g=state.rg;if(!g.name.trim()){toast('Add your name');return}if(!g.contact.trim()){toast('Add your WhatsApp number or email');return}if(!g.pin||g.pin.length<6){toast('Your PIN needs at least 6 characters');return}if(!sbOn()){toast('You need an internet connection to register');return}const sp=spot(g.pid);let res='';try{const r=await fetch(sbBase()+'/rest/v1/rpc/register_owner',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({p_spot:sp.id,p_name:g.name.trim(),p_contact:g.contact.trim(),p_role:g.role,p_pin:g.pin})});if(r.ok)res=await r.json();else{toast('Could not register right now. Try again');return}}catch(e){toast('No connection. Try again');return}if(res==='taken'){toast('Someone already registered this place. Message Nardus on WhatsApp.');return}if(res==='shortpin'){toast('Your PIN needs at least 6 characters');return}if(res!=='pending'){toast('Could not register. Check your details');return}claims.push({spotId:sp.id,spot:sp.name,name:g.name.trim(),role:g.role,contact:g.contact.trim(),pin:g.pin,at:Date.now()});saveClaims();g.step=3;window.scrollTo(0,0);render()}
+  else if(d.ocheck!==undefined){const g=state.rg;if(g&&g.pid&&g.pin)pinLogin(g.pid,g.pin);else{const cl=claims[claims.length-1];if(cl&&cl.pin)pinLogin(cl.spotId,cl.pin)}}
+  else if(d.opinsubmit!==undefined){const sid=state.so&&state.so.pid;if(!sid){toast('Pick your place first');return}if(!state.so.pin){toast('Type your PIN');return}pinLogin(sid,state.so.pin)}
+  else if(d.spick!==undefined){state.so.pid=d.spick;render()}
+  else if(d.schange!==undefined){state.so.pid=null;render()}
+  else if(d.rshare!==undefined){shareText(regMsg())}
+  else if(d.osignin!==undefined){state.page='osignin';state.oc='';state.so={q:'',pid:null,pin:''};window.scrollTo(0,0);render()}
+  else if(d.osubmit!==undefined){ownerLogin()}
+  else if(d.osignout!==undefined){state.owned=[];try{localStorage.removeItem(OKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!spot(state.detail).pub&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!spot(state.sel).pub&&!canOwner(state.sel))state.sel=null;state.page=null;render();toast('Signed out')}
+  else if(d.area){state.geoView=null;lastFit=null;state.area=d.area;state.areaChosen=true;state.sel=null;try{localStorage.setItem('lekkebru:area',d.area)}catch(e){}render()}
+  else if(d.sarea){goArea(d.sarea)}
+  else if(d.spick){selectSpot(d.spick)}
+  else if(d.sqclear!==undefined){state.q='';state.qOpen=true;const i=document.querySelector('[data-sq]');if(i){i.value='';i.focus()}const el=document.getElementById('sres');if(el)el.innerHTML=searchResults('');const x=document.getElementById('sqx');if(x)x.style.display='none'}
+  else if(d.sgeo!==undefined){geocodeTown(state.q.trim())}
+  else if(d.sadd!==undefined){state.ad=newDraft();state.ad.area=normArea(state.q);state.ad.areaTouched=true;clearSearch();state.page='add';window.scrollTo(0,0);render()}
+  else if(d.geoback!==undefined){state.geoView=null;lastFit=null;render()}
+  else if(d.locate!==undefined){locate(true)}
+  else if(d.locno!==undefined){try{localStorage.setItem('lekkebru:locno',String(Date.now()))}catch(e){}state.locAsk=false;render()}
+  else if(d.areago){state.geoView=null;state.area=d.areago;state.areaChosen=true;state.sel=null;lastFit=null;render()}
+  else if(d.back!==undefined){if(state.page){state.page=null;state.justAdded=false;state.claimDone=false;window.scrollTo(0,0);render()}else{state.detail=null;window.scrollTo(0,0);render()}}
+  else if(d.view){state.view=d.view;render()}
+  else if(d.main!==undefined){state.mainIdx=parseInt(d.main,10);render()}
+  else if(d.roast){const r=rec(id);r.roast=r.roast===d.roast?'':d.roast;save();render()}
+  else if(d.clear){const r=rec(id);delete r.scores[d.clear];save();render()}
+  else if(d.shrate){shareRating(d.shrate)}
+  else if(d.export!==undefined)exportAll();
+  else if(d.setopen!==undefined){const v=vend(id),sp=spot(id),opening=d.setopen==='1';if(opening&&sp&&sp.pub&&sp.type==='mobile'){toast('Finding your location...');const pos=await getPos();if(pos&&pos.lat>=-35.5&&pos.lat<=-22&&pos.lng>=16&&pos.lng<=33.5){v.lat=pos.lat;v.lng=pos.lng;v.locAt=Date.now();sp.lat=pos.lat;sp.lng=pos.lng;sp.roam=true}else{toast('Could not get your location. Allow location so customers can find you.')}}v.open=opening;v.openedAt=Date.now();save();render();toast(v.open?(sp&&sp.pub&&sp.type==='mobile'&&v.locAt&&Date.now()-v.locAt<20000?'You are open here. Your pin has moved.':'You are marked open'):'You are marked closed')}
+  else if(d.pub!==undefined){const v=vend(id),dr=state.draft;if(!dr.stitle.trim()){toast('Add a name for the special first');return}v.special={title:dr.stitle.trim(),desc:dr.sdesc.trim(),price:dr.sprice.trim(),until:dr.suntil};save();render();toast('Special published')}
+  else if(d.rmspecial!==undefined){const v=vend(id);v.special=null;save();initDraft(id);render();toast('Special removed')}
+  else if(d.additem!==undefined){const v=vend(id),dr=state.draft;if(!dr.iname.trim()){toast('Type an item name first');return}v.menu.push({n:dr.iname.trim(),p:dr.iprice.trim()});dr.iname='';dr.iprice='';save();render()}
+  else if(d.delitem!==undefined){vend(id).menu.splice(parseInt(d.delitem,10),1);save();render()}
+  else if(d.delphoto!==undefined){vend(id).photos.splice(parseInt(d.delphoto,10),1);state.mainIdx=0;save();render()}
+  else if(d.delmenu!==undefined){vend(id).menuPhotos.splice(parseInt(d.delmenu,10),1);save();render()}
+  else if(d.reset!==undefined){if(confirm('Clear all test data for Narrie\'s Brew on this phone?')){delete db[id];save();initDraft(id);render();toast('Test data cleared')}}
+});
+document.addEventListener('input',e=>{
+  const t=e.target,c=t.dataset.cat;
+  if(c){const r=rec(state.detail);r.scores[c]=parseFloat(t.value);save();{const ve=document.getElementById('v-'+c);ve.textContent=f1(r.scores[c]);ve.removeAttribute('style')}document.getElementById('d-'+c).hidden=true;document.getElementById('c-'+c).hidden=false;const o=overall(state.detail);{const _o=o||'-';document.getElementById('ov').textContent=_o;const _b=document.getElementById('ovb');if(_b)_b.innerHTML=_o&&_o!=='-'?beans(_o):''}}
+  if(t.dataset.field){rec(state.detail)[t.dataset.field]=t.value;save()}
+  if(t.dataset.draft)state.draft[t.dataset.draft]=t.value;
+  if(t.dataset.af&&state.ad){state.ad[t.dataset.af]=t.value;if(t.dataset.af==='area')state.ad.areaTouched=true}
+  if(t.dataset.pf&&state.pn)state.pn[t.dataset.pf]=t.value;
+  if(t.dataset.tagin!==undefined)state.tags=t.value;
+  if(t.dataset.hf!==undefined)state.hf=t.value;
+  if(t.dataset.jptags!==undefined)state.jptags=t.value;
+  if(t.dataset.bn!==undefined&&state.bg)state.bg[t.dataset.bn]=t.value;
+  if(t.dataset.sq!==undefined){state.q=t.value;state.qOpen=true;const el=document.getElementById('sres');if(el)el.innerHTML=searchResults(state.q);const x=document.getElementById('sqx');if(x)x.style.display=state.q?'block':'none'}
+  if(t.dataset.oc!==undefined){state.oc=t.value;if(t.value.toLowerCase().replace(/[^a-z0-9]/g,'').length>=10&&!state.logging){state.logging=true;ownerLogin().finally(()=>{state.logging=false})}}
+  if(t.dataset.rf!==undefined&&state.rg)state.rg[t.dataset.rf]=t.value;
+  if(t.dataset.sq!==undefined&&state.so){state.so.q=t.value;const el=document.getElementById('sres');if(el)el.innerHTML=sres(t.value)}
+  if(t.dataset.opin!==undefined&&state.so){state.so.pin=t.value}
+  if(t.dataset.rq!==undefined&&state.rg){state.rg.q=t.value;const el=document.getElementById('rres');if(el)el.innerHTML=rres(t.value)}
+  if(t.dataset.nval!==undefined){const k=state.pid;cts[k]=cts[k]||{kind:'whatsapp',val:''};cts[k].val=t.value;saveCts()}
+  if(t.dataset.vfield){vend(state.detail)[t.dataset.vfield]=t.value;save()}
+});
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.sq!==undefined){state.qOpen=true;const el=document.getElementById('sres');if(el)el.innerHTML=searchResults(state.q)}});
+document.addEventListener('keydown',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.sq===undefined)return;
+  if(e.key==='Escape'){closeSearch();t.blur()}
+  else if(e.key==='Enter'){e.preventDefault();const first=document.querySelector('#sres [data-sarea],#sres [data-spick]');if(first)first.click();else if(state.q.trim().length>=2)geocodeTown(state.q.trim())}});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.dataset.amine!==undefined){state.ad.mine=t.checked;return}
+  if(t.dataset.asel==='area'){state.ad.area=t.value;render();return}
+  if(t.dataset.af==='locText'){const pl=parseLoc(t.value);if(pl){state.ad.lat=pl[0];state.ad.lng=pl[1];suggestArea(state.ad);render()}else if(t.value.trim())toast('Could not find coordinates in that');return}
+  if(t.dataset.pf==='locText'){const pl=parseLoc(t.value);if(pl){state.pn.lat=pl[0];state.pn.lng=pl[1];render()}else if(t.value.trim())toast('Could not find coordinates in that');return}
+  if(t.type==='file'&&t.dataset.upload==='vphoto'){
+    const id=t.dataset.spot||state.detail;
+    const raw=state.detail===id?state.tags:state.jptags;
+    const tg=raw.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6).map(x=>x.slice(0,30));
+    const firstTime=!(shared[id]&&shared[id].length)&&!(vph[id]&&vph[id].length);let added=0,sharedN=0,last=null;vph[id]=vph[id]||[];
+    for(const f of [...t.files].slice(0,8)){
+      let src;try{src=await shrink(f,900,0.72)}catch(err){toast('Could not read that image');continue}
+      if(sbOn()){toast('Sharing...');const row=await uploadShared(id,src,tg);if(row){(shared[id]=shared[id]||[]).push(row);mine.push(row.id);saveMine();added++;sharedN++;last={id,src:row.src,tags:tg};continue}}
+      if(vph[id].length>=8){toast('Limit of 8 photos reached on this phone');break}
+      vph[id].push({src,tags:tg,at:Date.now()});if(!saveVph()){vph[id].pop();toast('Phone storage is full. Remove a photo first.');break}
+      added++;last={id,src,tags:tg};
+    }
+    if(added){award('photo',id,added);if(firstTime)award('first',id);state.jp=last;if(state.detail===id){state.mainIdx=galleryItems(spot(id)).length-1;state.tags=''}state.jptags='';toast(sharedN?(added>1?added+' photos shared with everyone':'Photo shared with everyone'):(sbOn()?'Saved on this phone. Could not share it yet.':'Saved on this phone'))}
+    t.value='';render();return}
+  if(t.type==='file'&&t.dataset.upload==='vvideo'){const f=t.files[0],id=t.dataset.spot||state.detail;t.value='';if(!f)return;if(!sbOn()){toast('Videos need an internet connection');return}if(f.size>VID_MAX){toast('That video is too big. Keep it to about 15 seconds.');return}let nm='';try{nm=localStorage.getItem('lekkebru:name')||''}catch(e){}toast('Uploading video...');const row=await uploadVideo(id,f,nm);if(row){(sharedVid[id]=sharedVid[id]||[]).push(row);toast('Video shared with everyone');render()}else toast('Could not upload the video. Try a shorter clip.');return}
+  if(t.type==='file'&&t.dataset.upload==='bphoto'){const f=t.files[0];if(f){try{state.bg.photo=await shrink(f,900,0.72);render()}catch(err){toast('Could not read that image')}}return}
+  if(t.type==='file'&&t.dataset.upload==='addphoto'){const f=t.files[0];if(f){try{state.ad.photo=await shrink(f,900,0.72);render();if(t.dataset.gpsafter&&state.ad.lat==null)useGPS('ad')}catch(err){toast('Could not read that image')}}return}
+  if(t.type!=='file'||!t.dataset.upload)return;
+  const v=vend(state.detail),menu=t.dataset.upload==='menu',list=menu?v.menuPhotos:v.photos,limit=menu?4:8;
+  let added=0;
+  for(const f of [...t.files]){
+    if(list.length>=limit){toast('Limit of '+limit+' photos reached');break}
+    try{list.push(await shrink(f,menu?1100:900,0.72));added++}catch(err){toast('Could not read that image')}
+  }
+  if(added&&!save()){list.splice(list.length-added,added);toast('Phone storage is full. Remove a photo first.')}
+  else if(added)toast(added+' photo'+(added>1?'s':'')+' added');
+  t.value='';render();
+});
+importFromHash();
+let ownerLinkCode=null;
+{const m=location.hash.match(/^#owner=([A-Za-z0-9-]{8,24})$/);if(m){ownerLinkCode=m[1];try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
+{const m=location.hash.match(/^#spot=(db-[A-Za-z0-9-]{8,40})$/);if(m){state.pendingSpot=m[1];try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
+if(!state.detail){try{const sv=localStorage.getItem('lekkebru:area');if(sv&&areas().indexOf(sv)>-1)state.area=sv}catch(e){}}
+render();
+initLocation();
+if(ownerLinkCode){state.oc=ownerLinkCode;ownerLogin(true)}
+setInterval(()=>{if(!document.hidden)softRender()},60000);
+if(sbOn()){loadShared().then(syncLocal);setInterval(()=>{if(!document.hidden)loadShared()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShared()})}
+</script>
+</body>
+</html>

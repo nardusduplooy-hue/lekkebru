@@ -165,6 +165,7 @@ select.in{appearance:auto}
 body{padding-bottom:78px}
 .tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:440px;background:var(--card);border-top:0.5px solid var(--border);display:flex;justify-content:space-around;padding:6px 6px calc(8px + env(safe-area-inset-bottom));z-index:60}
 .tabbar button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:500;color:var(--muted);padding:6px 2px;border-radius:12px;cursor:pointer;font-family:inherit}
+.tabbar button.addtab{color:#fff;background:var(--green);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .tabbar button.on{color:var(--green);background:var(--green-l)}
 .areapill{border:0.5px solid var(--border);background:var(--card);border-radius:20px;padding:6px 12px;font-size:14px;font-weight:500;cursor:pointer;color:var(--text);font-family:inherit;display:inline-flex;align-items:center;gap:4px}
 .chips{display:flex;gap:8px;padding:10px 20px 0;overflow-x:auto}
@@ -283,6 +284,28 @@ function rec(id){if(!db[id])db[id]={scores:{},roast:'',roaster:'',price:'',notes
 function vend(id){const r=rec(id);if(!r.vendor)r.vendor={open:false,openedAt:null,special:null,about:'',roast:'',beans:'',flat:'',menu:[],menuPhotos:[],photos:[]};return r.vendor}
 function f1(x){return Number(x).toFixed(1)}
 function eff(id,k){const u=rec(id).scores[k];return typeof u==='number'?u:(DEMO[id]?DEMO[id][k]:null)}
+function beanSVG(c){return `<svg viewBox="0 0 16 16" width="15" height="15" style="flex:none" aria-hidden="true"><ellipse cx="8" cy="8" rx="4.4" ry="6.6" transform="rotate(35 8 8)" fill="${c}"/><path d="M5.3 4.3c2.8 1.3 2.2 3.4 3.2 4.6.8 1 1.6 1.6 2.3 2.3" stroke="#F7F4EF" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>`}
+function beans(score){const sc=Number(score);if(!isFinite(sc))return '';const pct=Math.max(0,Math.min(100,sc*10)),row=c=>[0,1,2,3,4].map(()=>beanSVG(c)).join('');return `<span style="position:relative;display:inline-flex;vertical-align:middle;white-space:nowrap" aria-label="${sc.toFixed(1)} out of 10 beans"><span style="display:inline-flex;gap:1px">${row('#D8CFC2')}</span><span style="position:absolute;left:0;top:0;display:inline-flex;gap:1px;overflow:hidden;width:${pct}%">${row('#6B3F1D')}</span></span>`}
+const BC_KEY='lekkebru:bc';let bc={total:0,log:{},day:'',dayN:0};try{bc=Object.assign(bc,JSON.parse(localStorage.getItem(BC_KEY)||'{}'))}catch(e){}
+const BEAN_PTS={add:10,photo:5,rate:3,bought:2,first:5},BEAN_CAP=40,LEVELS=[['Green Bean',0],['Roasted',25],['Barista',100],['Head Roaster',250]];
+function levelOf(t){let i=0;LEVELS.forEach((l,k)=>{if(t>=l[1])i=k});return i}
+function saveBC(){try{localStorage.setItem(BC_KEY,JSON.stringify(bc))}catch(e){}}
+function award(kind,spotId,n){
+  n=n||1;const d=new Date().toISOString().slice(0,10);
+  if(bc.day!==d){bc.day=d;bc.dayN=0;Object.keys(bc.log).forEach(k=>{if(k.indexOf('bought:')===0)delete bc.log[k]})}
+  const once=(kind==='rate'||kind==='bought'),key=kind+':'+spotId+(kind==='bought'?':'+d:'');
+  if(once&&bc.log[key])return 0;
+  let pts=Math.min((BEAN_PTS[kind]||0)*n,Math.max(0,BEAN_CAP-bc.dayN));
+  if(once)bc.log[key]=1;
+  if(pts<=0){saveBC();return 0}
+  const before=levelOf(bc.total);bc.total+=pts;bc.dayN+=pts;saveBC();const after=levelOf(bc.total);
+  setTimeout(()=>toast('+'+pts+(pts===1?' bean':' beans')+(after>before?'. New level: '+LEVELS[after][0]+'!':'')),1900);
+  return pts}
+function beanCard(){const t=bc.total,i=levelOf(t),nx=LEVELS[i+1],cur=LEVELS[i][1];const pct=nx?Math.round((t-cur)/(nx[1]-cur)*100):100;
+  return `<div class="prev2" style="margin:12px 20px 0;background:#F1EBDF;border-color:#E2D5BF"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)">Your Bean Counter</div><div style="font-family:'Syne',sans-serif;font-weight:800;font-size:26px;margin-top:2px">${t} ${t===1?'bean':'beans'}</div></div><div style="text-align:right"><div style="font-size:12px;color:var(--muted)">Level</div><div style="font-weight:600;color:#6B3F1D">${LEVELS[i][0]}</div></div></div>
+  <div style="height:8px;border-radius:4px;background:#E2D5BF;margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#6B3F1D;border-radius:4px"></div></div>
+  <div style="font-size:12px;color:var(--muted);margin-top:6px">${nx?(nx[1]-t)+' more '+((nx[1]-t)===1?'bean':'beans')+' to reach '+nx[0]:'Top level. You are a legend.'}</div>
+  <div style="font-size:12px;color:var(--text);margin-top:10px;line-height:1.7"><b>Earn beans:</b> add a cart or shop +10 &middot; post a photo +5 &middot; first photo at a spot +5 &middot; rate a spot +3 &middot; buy a coffee +2 (once a day per spot). Up to ${BEAN_CAP} a day. Your beans are kept on this phone for now.</div></div>`}
 function overall(id){const cc=commRat[id];if(cc&&cc.all!=null)return cc.all.toFixed(1);const v=CATS.map(c=>eff(id,c[0])).filter(x=>typeof x==='number');return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):null}
 function logo(){return `<svg width="22" height="24" viewBox="0 0 24 26" fill="none" stroke="#1D6B4B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:6px" aria-hidden="true"><path d="M8 7c-1.5-1.7 1.5-2.7 0-4.8M12 7c-1.5-1.7 1.5-2.7 0-4.8M16 7c-1.5-1.7 1.5-2.7 0-4.8"/><path d="M5 11h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" fill="#1D6B4B"/><path d="M17 12.5h1.4a2.6 2.6 0 0 1 0 5.2H17"/><path d="M3 24h18"/></svg>`}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -611,14 +634,14 @@ function selCardHTML(sel){
     ${(state.jp&&state.jp.id===sel.id)?`<div class="spec-strip" style="background:var(--green-l);color:var(--green-d);margin-top:10px"><div style="display:flex;gap:10px;align-items:center"><img src="${state.jp.src}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover"/><div><b>${sbOn()&&shared[sel.id]&&shared[sel.id].some(q=>q.src===state.jp.src)?'Photo shared with everyone.':'Photo added.'}</b>${state.jp.tags.length?'<br>With '+state.jp.tags.map(esc).join(', '):''}</div></div><button class="btn" data-jpshare="1">Tell friends</button></div>`:''}</div>`;
 }
 function icoSVG(k){const a='width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
- const m={explore:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',saved:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/>',more:'<path d="M4 7h16M4 12h16M4 17h16"/>',home:'<path d="M4 11l8-7 8 7v9H4z"/>',spot:'<path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9a3 3 0 0 0 5 0 3 3 0 0 0 6 0 3 3 0 0 0 5 0"/>',uploads:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',account:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
+ const m={explore:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',saved:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/>',more:'<path d="M4 7h16M4 12h16M4 17h16"/>',add:'<circle cx="12" cy="12" r="9"/><path d="M12 7.500v9M7.500 12h9"/>',home:'<path d="M4 11l8-7 8 7v9H4z"/>',spot:'<path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9a3 3 0 0 0 5 0 3 3 0 0 0 6 0 3 3 0 0 0 5 0"/>',uploads:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',account:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
  return '<svg '+a+'>'+m[k]+'</svg>'}
-function tabbar(){const T=[['explore','Explore'],['map','Map'],['saved','Saved'],['more','More']];return `<nav class="tabbar" aria-label="Main">${T.map(t=>`<button class="${(!state.detail&&!state.page&&state.tab===t[0])?'on':''}" data-nav="${t[0]}">${icoSVG(t[0])}${t[1]}</button>`).join('')}</nav>`}
+function tabbar(){const T=[['explore','Explore'],['map','Map'],['add','Add a spot'],['more','More']];return `<nav class="tabbar" aria-label="Main">${T.map(t=>t[0]==='add'?`<button class="addtab" data-addspot="1">${icoSVG('add')}${t[1]}</button>`:`<button class="${(!state.detail&&!state.page&&(state.tab===t[0]||(t[0]==='more'&&state.tab==='saved')))?'on':''}" data-nav="${t[0]}">${icoSVG(t[0])}${t[1]}</button>`).join('')}</nav>`}
 function ownerBar(){const T=[['home','Home'],['spot','My spot'],['uploads','Uploads'],['account','Account']];return `<nav class="tabbar" aria-label="Owner">${T.map(t=>`<button data-onav="${t[0]}">${icoSVG(t[0])}${t[1]}</button>`).join('')}</nav>`}
 function appHeader(){return `<div class="top"><div class="wm">${logo()}Lekke<em>Bru</em></div><button class="areapill" data-areapick="1">${pinSVG()}${esc(state.area)} &#9662;</button></div>`}
 function heartBtn(id){return `<button class="heart${isSaved(id)?' on':''}" data-save="${id}" aria-label="${isSaved(id)?'Remove from Saved':'Save'}"><svg width="24" height="24" viewBox="0 0 24 24" fill="${isSaved(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg></button>`}
 function spotCard(s){const rt=overall(s.id),ig=igOf(s),st=statusChip(s.id),dk=state.me&&s.lat!=null?kmText(s):'';
-  return `<div class="card2" data-open="${s.id}" role="button">${img(s,'thumb')}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;display:block">${esc(s.name)}${s.owner&&!s.pub?'<span class="tag-test">test</span>':''}${s.user&&!s.pub?'<span class="tag-test">visitor added</span>':''}</span><span style="font-size:12px;color:var(--muted);display:block;margin-top:2px">${typeLabel(s.type)} &middot; ${esc(s.area)}${dk?' &middot; '+dk:''}</span><span style="display:block;margin-top:5px">${st||'<span style="font-size:12px;font-style:italic;color:var(--muted)">Hours not confirmed</span>'}${rt?` <span style="font-size:12px;color:var(--text);font-weight:600">&#9733; ${rt}${commRat[s.id]?' ('+commRat[s.id].n+')':''}</span>`:''}</span></span>${heartBtn(s.id)}</div>`}
+  return `<div class="card2" data-open="${s.id}" role="button">${img(s,'thumb')}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;display:block">${esc(s.name)}${s.owner&&!s.pub?'<span class="tag-test">test</span>':''}${s.user&&!s.pub?'<span class="tag-test">visitor added</span>':''}</span><span style="font-size:12px;color:var(--muted);display:block;margin-top:2px">${typeLabel(s.type)} &middot; ${esc(s.area)}${dk?' &middot; '+dk:''}</span><span style="display:block;margin-top:5px">${st||'<span style="font-size:12px;font-style:italic;color:var(--muted)">Hours not confirmed</span>'}${rt?` <span style="font-size:12px;color:var(--text);font-weight:600">${beans(rt)} ${rt}${commRat[s.id]?' ('+commRat[s.id].n+')':''}</span>`:''}</span></span>${heartBtn(s.id)}</div>`}
 function installBox(force){if(isStandalone())return '';let k='';try{k=localStorage.getItem('lekkebru:noinst')||''}catch(e){}if(k&&!force)return '';
   let body;if(deferredInstall)body=`<button class="btn" style="margin-top:8px" data-install="1">Install LekkeBru</button>`;else if(isIOS())body=`On your iPhone: open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.`;else body=`On Android: tap the <b>three dots</b> in Chrome, then <b>Add to Home screen</b>.`;
   return `<div class="instbox"><b>Add LekkeBru to your Home Screen</b><br>${body}${force?'':`<div><button class="clr" style="margin-top:6px" data-noinst="1">Not now</button></div>`}</div>`}
@@ -632,7 +655,7 @@ function exploreView(){
   const F=[['all','All'],['open','Open now'],['mobile','Caravans'],['fixed','Shops']];
   let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">Where's the lekker coffee, <em>bru?</em></h1></div>${searchBox()}${locBanner()}${geoCard()}${farCard()}
   <button class="bigbtn" data-locate="1">${pinSVG()}Near me</button>
-  <div class="chips">${F.map(c=>`<button class="${state.filter===c[0]?'on':''}" data-chip="${c[0]}">${c[1]}</button>`).join('')}</div>${tickerHTML()}`;
+  <div class="chips">${F.map(c=>`<button class="${state.filter===c[0]?'on':''}" data-chip="${c[0]}">${c[1]}</button>`).join('')}<button data-nav="saved">&#9825; Saved${saved.length?' ('+saved.length+')':''}</button></div>${tickerHTML()}`;
   if(state.filter==='all'&&open.length)h+=`<div class="sechead">Open now</div><div style="padding:0 20px">${open.map(spotCard).join('')}</div>`;
   const other=state.filter==='all'?rest:L;
   h+=`<div class="sechead">${state.filter==='open'?'Open now':'Coffee in '+esc(state.area)}</div><div style="padding:0 20px">`;
@@ -653,8 +676,9 @@ function savedView(){const L=saved.map(id=>spot(id)).filter(x=>x&&(!x.owner||x.p
   return h+`</div>`+tabbar()}
 function moreView(){
   const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
-  let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">More</h1></div>`;
+  let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">More</h1></div>`+beanCard();
   h+=`<button class="morerow" data-addspot="1"><span>Add a cart or shop<small>Snap a photo and the pin drops itself</small></span><span>&rsaquo;</span></button>
+  <button class="morerow" data-nav="saved"><span>Saved spots<small>${saved.length?saved.length+' kept for later':'Tap the heart on a spot to keep it'}</small></span><span>&rsaquo;</span></button>
   <button class="morerow" data-invite="1"><span>Invite friends<small>Send LekkeBru on WhatsApp</small></span><span>&rsaquo;</span></button>
   <button class="morerow" data-owners="1"><span>Owners<small>Sign in or register your cart or shop</small></span><span>&rsaquo;</span></button>`;
   if(mine.length)h+=mine.map(x=>`<button class="morerow" data-owner="${x.id}"><span>${state.admin?'Owner view: ':'Manage '}${esc(x.name)}<small>${state.admin?'Admin test cart':'Your cart'}</small></span><span>&rsaquo;</span></button>`).join('')+(state.admin?'':`<button class="morerow" data-osignout="1"><span>Sign out</span><span>&rsaquo;</span></button>`);
@@ -826,10 +850,10 @@ function aboutTab(s,r,v){
   return h;
 }
 function commHTML(id){const c=commRat[id];if(!c)return '';return `<div class="sec"><h3>What everyone thinks</h3><div style="font-size:12px;color:var(--muted);margin:2px 0 10px">Average from ${c.n} ${c.n===1?'person':'people'}</div>${CATS.filter(x=>c.avg[x[0]]!=null).map(x=>`<div style="margin-bottom:9px"><div class="rate-top" style="padding:0"><span>${x[1]}</span><span class="rate-val">${f1(c.avg[x[0]])}</span></div><div style="height:7px;border-radius:4px;background:var(--border);margin-top:4px;overflow:hidden"><div style="height:100%;width:${Math.max(3,c.avg[x[0]]*10)}%;background:var(--green);border-radius:4px"></div></div></div>`).join('')}</div>`}
-async function shareRating(id){const r=rec(id),sc={};CATS.forEach(c=>{if(typeof r.scores[c[0]]==='number')sc[c[0]]=r.scores[c[0]]});if(!Object.keys(sc).length){toast('Move a slider first, then share');return}try{const x=await fetch(sbBase()+'/rest/v1/ratings',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({spot_id:id,device:devId(),scores:sc})});if(x.ok){toast('Thanks! Your rating is shared');sbBusy=false;loadShared()}else toast('Could not share yet. Ask Nardus to finish the ratings setup')}catch(e){toast('No connection. Try again')}}
+async function shareRating(id){const r=rec(id),sc={};CATS.forEach(c=>{if(typeof r.scores[c[0]]==='number')sc[c[0]]=r.scores[c[0]]});if(!Object.keys(sc).length){toast('Move a slider first, then share');return}try{const x=await fetch(sbBase()+'/rest/v1/ratings',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({spot_id:id,device:devId(),scores:sc})});if(x.ok){toast('Thanks! Your rating is shared');award('rate',id);sbBusy=false;loadShared()}else toast('Could not share yet. Ask Nardus to finish the ratings setup')}catch(e){toast('No connection. Try again')}}
 function ratingsTab(s,r){
   const o=overall(s.id),hasDemo=!!DEMO[s.id];
-  let h=`<div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h3 style="margin:0">LekkeScore</h3><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">${hasDemo?'Demo scores for the test cart.':(commRat[s.id]?'The average of '+commRat[s.id].n+(commRat[s.id].n===1?' rating':' ratings')+' from LekkeBru visitors.':(o?'Your own rating so far. Tap Share my rating so others can see it.':'No ratings yet. Be the first to rate this spot.'))}</div></div><div class="big" id="ov">${o||'-'}</div></div></div>
+  let h=`<div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h3 style="margin:0">LekkeScore</h3><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">${hasDemo?'Demo scores for the test cart.':(commRat[s.id]?'The average of '+commRat[s.id].n+(commRat[s.id].n===1?' rating':' ratings')+' from LekkeBru visitors.':(o?'Your own rating so far. Tap Share my rating so others can see it.':'No ratings yet. Be the first to rate this spot.'))}</div></div><div style="text-align:right"><div class="big" id="ov">${o||'-'}</div><div id="ovb" style="margin-top:4px">${o?beans(o):''}</div></div></div></div>
   ${commHTML(s.id)}<div class="sec"><h3>Rate this spot, out of 10</h3>`;
   CATS.forEach(([k,lbl])=>{const u=r.scores[k],has=typeof u==='number',val=eff(s.id,k),none=val==null;
     h+=`<div class="rate"><div class="rate-top"><span>${lbl}</span><span><span class="rate-val" id="v-${k}"${none?' style="color:var(--muted);font-weight:400;font-size:13px;font-family:DM Sans,sans-serif"':''}>${none?'Not rated':f1(val)}</span><span class="demo-tag" id="d-${k}"${(has||none)?' hidden':''}>demo</span></span></div><input type="range" min="0" max="10" step="0.5" value="${none?5:val}" data-cat="${k}"/><button class="clr" id="c-${k}" data-clear="${k}"${has?'':' hidden'}>${hasDemo?'Reset to demo':'Clear my rating'}</button></div>`});
@@ -845,7 +869,7 @@ function detail(){
   if(s.owner&&canOwner(s.id))h+=`<div class="seg"><button class="${owner?'on':''}" data-view="owner">Owner view</button><button class="${owner?'':'on'}" data-view="customer">Customer view</button></div>`;
   h+=gallery(s);
   h+=videosHTML(s);
-  h+=`<div class="ident"><h1>${esc(s.name)}${s.owner&&!s.pub?'<span class="tag-test">test cart</span>':''}${s.pub?'<span class="chip c-open" style="margin-left:6px;font-size:11px">Owner verified</span>':''}${s.user&&!s.pub?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}</h1><div style="margin-top:8px"><span class="chip ${s.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(s.type)}</span>${statusChip(s.id)}<span style="font-size:12px;color:var(--muted)">${esc(s.area)}${ig?' &middot; @'+esc(ig):''}</span>${overall(s.id)?`<div style="margin-top:8px"><button class="clr" data-tab="ratings" style="font-size:14px;color:var(--text);text-decoration:none"><b>&#9733; ${overall(s.id)}</b> &middot; ${commRat[s.id]?commRat[s.id].n+(commRat[s.id].n===1?' rating':' ratings'):'your rating so far'}</button></div>`:''}${s.pub&&s.type==='mobile'?`<div style="font-size:12px;color:var(--muted);margin-top:6px">Roaming cart. The pin moves to where they open${v&&v.locAt?' &middot; pin updated '+ago(v.locAt):''}.</div>`:''}</div></div>`;
+  h+=`<div class="ident"><h1>${esc(s.name)}${s.owner&&!s.pub?'<span class="tag-test">test cart</span>':''}${s.pub?'<span class="chip c-open" style="margin-left:6px;font-size:11px">Owner verified</span>':''}${s.user&&!s.pub?'<span class="tag-test">visitor added</span>':''}${s.src==='web'?'<span class="tag-test">found online</span>':''}</h1><div style="margin-top:8px"><span class="chip ${s.type==='fixed'?'c-fixed':'c-mobile'}">${typeLabel(s.type)}</span>${statusChip(s.id)}<span style="font-size:12px;color:var(--muted)">${esc(s.area)}${ig?' &middot; @'+esc(ig):''}</span>${overall(s.id)?`<div style="margin-top:8px"><button class="clr" data-tab="ratings" style="font-size:14px;color:var(--text);text-decoration:none">${beans(overall(s.id))} <b>${overall(s.id)}</b> &middot; ${commRat[s.id]?commRat[s.id].n+(commRat[s.id].n===1?' rating':' ratings'):'your rating so far'}</button></div>`:''}${s.pub&&s.type==='mobile'?`<div style="font-size:12px;color:var(--muted);margin-top:6px">Roaming cart. The pin moves to where they open${v&&v.locAt?' &middot; pin updated '+ago(v.locAt):''}.</div>`:''}</div></div>`;
   if(owner)return h+ownerTools(s)+`<div class="sec" id="oacct"><h3>Account</h3><button class="btn alt" data-view="customer">View as a customer</button> <button class="btn alt" data-osignout="1">Sign out</button></div>`+ownerBar();
   h+=s.lat!=null?`<a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11l18-8-8 18-2-8z"/></svg>Get directions</a>`:`<div class="twin"><button data-pinit="${s.id}" style="flex:1">No pin yet. Drop the pin</button></div>`;
   h+=`<div class="twin"><button class="${isSaved(s.id)?'on':''}" data-save="${s.id}">${isSaved(s.id)?'&#9829; Saved':'&#9825; Save'}</button><button data-share="${s.id}">Share</button></div>`;
@@ -1026,7 +1050,7 @@ async function submitAdd(){
     toast('Adding...');
     const did=await shareSpot(sp);
     if(did){
-      sp.id='db-'+did;sp.shared=true;sharedOk=true;SPOTS.push(sp);
+      sp.id='db-'+did;sp.shared=true;sharedOk=true;SPOTS.push(sp);award('add',sp.id);
       if(a.photo){const row=await uploadShared(sp.id,a.photo,[],null);if(row){(shared[sp.id]=shared[sp.id]||[]).push(row);mine.push(row.id);saveMine()}else{vph[sp.id]=[{src:a.photo,tags:[],at:Date.now()}];saveVph()}}
     }
   }
@@ -1034,6 +1058,7 @@ async function submitAdd(){
     if(a.photo)sp.photo=a.photo;
     SPOTS.push(sp);
     if(!saveSpots()){SPOTS.pop();state.adding=false;toast('Phone storage is full. Remove the photo and try again.');return}
+    award('add',sp.id);
   }
   state.adding=false;
   if(a.cval.trim()){cts[sp.id]={kind:a.ckind,val:a.cval.trim()};saveCts()}
@@ -1095,6 +1120,7 @@ async function postBought(){
   let sharedEv=false;
   if(sbOn()){try{const r=await fetch(sbBase()+'/rest/v1/checkins',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({spot_id:sp.id,name:nm,has_photo:!!g.photo})});if(r.ok){const row=(await r.json())[0];if(row&&row.id){ev.id=row.id;sharedEv=true}}}catch(e){}}
   if(sharedEv)liveShared.unshift(ev);else{liveLocal.push(ev);saveLive()}
+  award('bought',sp.id);if(g.photo)award('photo',sp.id);
   state.posting=false;state.page=null;state.detail=null;state.bg=null;selectSpot(sp.id);
   toast(sharedEv?'Posted! The pin is flashing green for everyone':'Posted on this phone only. It flashes for everyone once sharing is connected');
 }
@@ -1222,7 +1248,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target,c=t.dataset.cat;
-  if(c){const r=rec(state.detail);r.scores[c]=parseFloat(t.value);save();{const ve=document.getElementById('v-'+c);ve.textContent=f1(r.scores[c]);ve.removeAttribute('style')}document.getElementById('d-'+c).hidden=true;document.getElementById('c-'+c).hidden=false;const o=overall(state.detail);document.getElementById('ov').textContent=o||'-'}
+  if(c){const r=rec(state.detail);r.scores[c]=parseFloat(t.value);save();{const ve=document.getElementById('v-'+c);ve.textContent=f1(r.scores[c]);ve.removeAttribute('style')}document.getElementById('d-'+c).hidden=true;document.getElementById('c-'+c).hidden=false;const o=overall(state.detail);{const _o=o||'-';document.getElementById('ov').textContent=_o;const _b=document.getElementById('ovb');if(_b)_b.innerHTML=_o&&_o!=='-'?beans(_o):''}}
   if(t.dataset.field){rec(state.detail)[t.dataset.field]=t.value;save()}
   if(t.dataset.draft)state.draft[t.dataset.draft]=t.value;
   if(t.dataset.af&&state.ad){state.ad[t.dataset.af]=t.value;if(t.dataset.af==='area')state.ad.areaTouched=true}
@@ -1254,7 +1280,7 @@ document.addEventListener('change',async e=>{
     const id=t.dataset.spot||state.detail;
     const raw=state.detail===id?state.tags:state.jptags;
     const tg=raw.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6).map(x=>x.slice(0,30));
-    let added=0,sharedN=0,last=null;vph[id]=vph[id]||[];
+    const firstTime=!(shared[id]&&shared[id].length)&&!(vph[id]&&vph[id].length);let added=0,sharedN=0,last=null;vph[id]=vph[id]||[];
     for(const f of [...t.files].slice(0,8)){
       let src;try{src=await shrink(f,900,0.72)}catch(err){toast('Could not read that image');continue}
       if(sbOn()){toast('Sharing...');const row=await uploadShared(id,src,tg);if(row){(shared[id]=shared[id]||[]).push(row);mine.push(row.id);saveMine();added++;sharedN++;last={id,src:row.src,tags:tg};continue}}
@@ -1262,7 +1288,7 @@ document.addEventListener('change',async e=>{
       vph[id].push({src,tags:tg,at:Date.now()});if(!saveVph()){vph[id].pop();toast('Phone storage is full. Remove a photo first.');break}
       added++;last={id,src,tags:tg};
     }
-    if(added){state.jp=last;if(state.detail===id){state.mainIdx=galleryItems(spot(id)).length-1;state.tags=''}state.jptags='';toast(sharedN?(added>1?added+' photos shared with everyone':'Photo shared with everyone'):(sbOn()?'Saved on this phone. Could not share it yet.':'Saved on this phone'))}
+    if(added){award('photo',id,added);if(firstTime)award('first',id);state.jp=last;if(state.detail===id){state.mainIdx=galleryItems(spot(id)).length-1;state.tags=''}state.jptags='';toast(sharedN?(added>1?added+' photos shared with everyone':'Photo shared with everyone'):(sbOn()?'Saved on this phone. Could not share it yet.':'Saved on this phone'))}
     t.value='';render();return}
   if(t.type==='file'&&t.dataset.upload==='vvideo'){const f=t.files[0],id=t.dataset.spot||state.detail;t.value='';if(!f)return;if(!sbOn()){toast('Videos need an internet connection');return}if(f.size>VID_MAX){toast('That video is too big. Keep it to about 15 seconds.');return}let nm='';try{nm=localStorage.getItem('lekkebru:name')||''}catch(e){}toast('Uploading video...');const row=await uploadVideo(id,f,nm);if(row){(sharedVid[id]=sharedVid[id]||[]).push(row);toast('Video shared with everyone');render()}else toast('Could not upload the video. Try a shorter clip.');return}
   if(t.type==='file'&&t.dataset.upload==='bphoto'){const f=t.files[0];if(f){try{state.bg.photo=await shrink(f,900,0.72);render()}catch(err){toast('Could not read that image')}}return}

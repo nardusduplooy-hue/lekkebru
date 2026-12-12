@@ -165,6 +165,7 @@ select.in{appearance:auto}
 body{padding-bottom:78px}
 .tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:440px;background:var(--card);border-top:0.5px solid var(--border);display:flex;justify-content:space-around;padding:6px 6px calc(8px + env(safe-area-inset-bottom));z-index:60}
 .tabbar button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:500;color:var(--muted);padding:6px 2px;border-radius:12px;cursor:pointer;font-family:inherit}
+.chips button.addchip{background:var(--green-l);color:var(--green);border:1.5px solid var(--green);font-weight:700}
 .tabbar button.addtab{color:#fff;background:var(--green);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .tabbar button.on{color:var(--green);background:var(--green-l)}
 .areapill{border:0.5px solid var(--border);background:var(--card);border-radius:20px;padding:6px 12px;font-size:14px;font-weight:500;cursor:pointer;color:var(--text);font-family:inherit;display:inline-flex;align-items:center;gap:4px}
@@ -224,6 +225,7 @@ const SPOTS=[
 ,{id:'cape-cafe',name:'Cape Cafe',type:'fixed',area:'Strand',lat:null,lng:null,src:'web',addr:'Strand'}
 ,{id:'old-cape-cafe',name:'Old Cape Cafe',type:'fixed',area:"Gordon's Bay",lat:null,lng:null,src:'web',addr:"Gordon's Bay"}
 ,{id:'schoon-bright-street',name:'SCHOON Bright Street Cafe',type:'fixed',area:'Somerset West',lat:-34.079925,lng:18.84741,src:'web',addr:'3 Bright St, Audas Estate, Somerset West',web:'schoon.co.za'}
+,{id:'love-coffee-somerset-west',name:'Love Coffee',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'5A Derrick Dr, Somerset West'}
 ,{id:'babettes-bakery',name:"Babette's Bakery and Eatery",type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'43 Panorama Dr, The Links, Somerset West',web:'babettesbakery.net',info:'Farm-to-table bakery and eatery with a gluten-free focus.'}
 ,{id:'coffee-roasting-company',name:'The Coffee Roasting Company',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Lourensford Wine Estate, Lourensford Rd, Somerset West',web:'coffeecompany.co.za',info:'Family-owned roastery at Lourensford Estate.'}
 ,{id:'spoon-bakery',name:'Spoon Bakery and Eatery',type:'fixed',area:'Somerset West',lat:null,lng:null,src:'web',addr:'Shop 7, 1 Drama St, The Avenues, Lionviham, Somerset West',web:'spoonbakery.co.za'}
@@ -243,7 +245,7 @@ const DEMO={'narries-brew':{coffee:9.0,view:9.0,social:9.0,value:8.5,service:9.5
 function blurb(s){return (s.owner&&!s.pub)?'A fictional test cart. Nothing here is real, it exists so owner tools can be tried out.':s.type==='fixed'?'Good coffee, friendly people and a lekker beachfront setting.':'A friendly pop-up with real beachfront character and a coffee worth stopping for.'}
 const SEED_AREAS=['Strand',"Gordon's Bay",'Clarence Drive','Somerset West'];
 const COASTAL=['Strand',"Gordon's Bay",'Clarence Drive','Sea Point','Green Point','Mouille Point'];
-function areas(){return SEED_AREAS.concat([...new Set(vis().map(s=>s.area))].filter(a=>!SEED_AREAS.includes(a)))}
+function areas(){return SEED_AREAS.concat([...new Set(vis().map(s=>s.area))].filter(a=>a&&!SEED_AREAS.includes(a)).sort())}
 const KEY='lekkebru:v1';
 let db={};
 try{db=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){db={}}
@@ -656,7 +658,7 @@ function exploreView(){
   const F=[['all','All'],['open','Open now'],['mobile','Caravans'],['fixed','Shops']];
   let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">Where's the lekker coffee, <em>bru?</em></h1></div>${searchBox()}${locBanner()}${geoCard()}${farCard()}
   <button class="bigbtn" data-locate="1">${pinSVG()}Near me</button>
-  <div class="chips">${F.map(c=>`<button class="${state.filter===c[0]?'on':''}" data-chip="${c[0]}">${c[1]}</button>`).join('')}<button data-nav="saved">&#9825; Saved${saved.length?' ('+saved.length+')':''}</button></div>${tickerHTML()}`;
+  <div class="chips">${F.map((c,i)=>`<button class="${state.filter===c[0]?'on':''}" data-chip="${c[0]}">${c[1]}</button>`+(i===0?`<button class="addchip" data-addspot="1">+ Add a spot</button>`:'')).join('')}<button data-nav="saved">&#9825; Saved${saved.length?' ('+saved.length+')':''}</button></div>${tickerHTML()}`;
   if(state.filter==='all'&&open.length)h+=`<div class="sechead">Open now</div><div style="padding:0 20px">${open.map(spotCard).join('')}</div>`;
   const other=state.filter==='all'?rest:L;
   h+=`<div class="sechead">${state.filter==='open'?'Open now':'Coffee in '+esc(state.area)}</div><div style="padding:0 20px">`;
@@ -710,7 +712,7 @@ function oldHome(){
   const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
   if(mine.length)h+=`<div class="prev2" style="background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">${state.admin?'Owner test carts (admin)':'Your owner view'}</div><div class="blurb" style="margin-top:4px">${state.admin?'Fictional carts for testing the owner tools. Only you can see them.':'Open your cart to manage it.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${mine.map(x=>`<button class="btn" data-owner="${x.id}">${esc(x.name)}</button>`).join('')}${state.admin?'':'<button class="btn alt" data-osignout="1">Sign out</button>'}</div></div>`;
   if(claims.length&&!mine.length){const cl=claims[claims.length-1];h+=`<div class="prev2"><div style="font-weight:500">Registration sent</div><div class="blurb" style="margin-top:4px">We have your request for ${esc(cl.spot)}. We will WhatsApp you once we have checked it. Then sign in with your PIN.</div><button class="btn" data-ocheck="1">Check if I am approved</button></div>`}
-  h+=`<div class="foot">${sbOn()?(state.spotsOk?'Photos, Instagram handles and new spots you add are shared with everyone. Pins are saved on this phone only for now. Ratings are shared when you tap Share my rating.':'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.'):'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}<div style="margin-top:10px;font-size:11px">Map data &copy; OpenStreetMap contributors</div></div>`;
+  h+=`<div class="foot">Cafe locations: map data from OpenStreetMap contributors. ${sbOn()?(state.spotsOk?'Photos, Instagram handles and new spots you add are shared with everyone. Pins are saved on this phone only for now. Ratings are shared when you tap Share my rating.':'Photos and Instagram handles you add are shared with everyone. Ratings, pins and added spots are saved on this phone only for now.'):'Ratings, photos, pins and anything you add are saved on this phone only for now.'} Tap below to copy them so they can be added to the shared app.<br><button class="btn alt" data-export="1">Copy my ratings, photos and added spots</button> <button class="btn alt" data-sendcontrib="all">Send my photos and details to LekkeBru</button><div id="exp"></div><div style="margin-top:10px"><button class="clr" data-owners="1">Owners: register or sign in</button></div>${state.admin?'<br><button class="btn red" data-lock="1">Lock admin</button>':''}<div style="margin-top:10px;font-size:11px">Map data &copy; OpenStreetMap contributors</div></div>`;
   return h;
 }
 
@@ -1320,6 +1322,18 @@ render();
 initLocation();
 if(ownerLinkCode){state.oc=ownerLinkCode;ownerLogin(true)}
 setInterval(()=>{if(!document.hidden)softRender()},60000);
+function normName(n){return String(n||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'')}
+fetch('cafes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(arr=>{
+  if(!Array.isArray(arr)||!arr.length)return;
+  const by={};SPOTS.forEach(x=>{(by[normName(x.name)]=by[normName(x.name)]||[]).push(x)});
+  let added=0;
+  arr.forEach(a=>{const id='osm-'+a[0],nm=normName(a[1]);if(!nm||SPOTS.some(x=>x.id===id))return;
+    const same=by[nm]||[];let dup=false;
+    same.forEach(x=>{if(x.lat==null){x.lat=a[2];x.lng=a[3];x.pinSrc='osm';dup=true}else if(dist(x.lat,x.lng,a[2],a[3])<300)dup=true});
+    if(dup)return;
+    SPOTS.push({id:id,name:a[1],type:'fixed',area:a[4]||'Cape Town',lat:a[2],lng:a[3],src:'osm',addr:a[5]||'',web:a[6]||''});added++});
+  if(added||true){try{render()}catch(e){}}
+}).catch(()=>{});
 if(sbOn()){loadShared().then(syncLocal);setInterval(()=>{if(!document.hidden)loadShared()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShared()})}
 </script>
 </body>

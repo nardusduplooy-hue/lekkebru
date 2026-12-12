@@ -885,6 +885,17 @@ function dist(la1,lo1,la2,lo2){const R=6371000,t=x=>x*Math.PI/180,a=Math.sin(t(l
 function nearby(lat,lng,name){const n=name.trim().toLowerCase();return vis().filter(x=>(x.lat!=null&&dist(x.lat,x.lng,lat,lng)<60)||x.name.toLowerCase()===n).map(x=>x.name)}
 let _shortWarn=0;
 function parseLoc(str){str=String(str);const g=str.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);if(g)str=g[1]+','+g[2];if(/goo\.gl|maps\.app/i.test(str)&&Date.now()-_shortWarn>4000){_shortWarn=Date.now();toast('That short link has no location inside. Type the place name in Search for it instead.');return null}const m=String(str).match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})/);if(!m)return null;const la=+m[1],lo=+m[2];if(la<-35.5||la>-22||lo<16||lo>33.5){toast('That does not look like a South African location');return null}return [la,lo]}
+let _qT=null;
+function renderKeep(){const el=document.activeElement,f=el&&el.dataset&&el.dataset.af==='q',pos=f?el.selectionStart:0;render();if(f){const i=document.querySelector('[data-af="q"]');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}}}}
+async function doFind(){const a=state.ad;if(!a)return;const q=(a.q||'').trim();
+  if(q.length<3){a.sres=null;a.lres=null;a.sbusy=false;renderKeep();return}
+  const pl=parseLoc(q);if(pl){a.lat=pl[0];a.lng=pl[1];a.locText='';a.sres=null;a.lres=null;suggestArea(a);renderKeep();return}
+  const nq=normName(q);a.lres=vis().filter(x=>normName(x.name).includes(nq)).slice(0,4);a.sres=null;a.sbusy=true;renderKeep();
+  let res=[];
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=za&addressdetails=1&q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});const j=await r.json();
+    res=j.map(x=>({lat:+x.lat,lng:+x.lon,name:x.name||'',label:(x.display_name||'').split(',').slice(0,4).join(',')}))}catch(err){toast('Search did not work. Check your internet and try again')}
+  if(!state.ad||state.ad.q!==a.q)return;
+  a.sres=res.filter(r=>!a.lres.some(x=>x.lat!=null&&dist(x.lat,x.lng,r.lat,r.lng)<300));a.sbusy=false;renderKeep()}
 function spotLink(s){const base=SITE;if(String(s.id).indexOf('db-')===0)return base+'#spot='+encodeURIComponent(s.id);if(s.lat==null)return base;return base+'#s='+[s.name.replace(/~/g,'-'),s.type==='mobile'?'m':'f',s.area.replace(/~/g,'-'),s.lat.toFixed(5),s.lng.toFixed(5)].map(encodeURIComponent).join('~')}
 function notifyMsg(s){const ig=igOf(s);return `Hi${ig?' @'+ig:''}! I just added "${s.name}" to LekkeBru, a new app for finding great coffee around Strand, Gordon's Bay and Somerset West. You are on the map. Claim your listing for free to post your hours, today's specials and your menu: ${spotLink(s)}`}
 function waNum(c){if(!c||c.kind!=='whatsapp')return '';let d=String(c.val||'').replace(/\D/g,'');if(d.startsWith('0'))d='27'+d.slice(1);return d.length>=10?d:''}
@@ -901,9 +912,11 @@ function addView(){
     ${a.photo?`<div class="tiles"><div class="tile"><img src="${a.photo}" alt="Photo"/><button class="x" data-rmaddphoto="1" aria-label="Remove photo">x</button></div></div>`:'<div style="font-size:13px;color:var(--muted);line-height:1.4">Take a photo right here. We grab your location at the same time.</div>'}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="file">${a.photo?'Retake photo':'Take a photo here'}<input type="file" accept="image/*" capture="environment" data-upload="addphoto" data-gpsafter="1"/></label><label class="file alt">Choose from photos<input type="file" accept="image/*" data-upload="addphoto"/></label></div>
     <button class="btn alt" data-gps="1">Use my current location</button>
-    <label>Not at the spot? Search for it</label><div style="display:flex;gap:8px"><input class="in" data-af="q" value="${esc(a.q||'')}" placeholder="e.g. Love Coffee, Somerset West" style="flex:1"/><button class="btn" data-afind="1" style="white-space:nowrap;margin:0">Find it</button></div>
-    ${a.sbusy?'<div style="font-size:12px;color:var(--muted);margin-top:6px">Searching...</div>':''}${(a.sres&&a.sres.length)?`<div style="margin-top:8px">${a.sres.map((r,i)=>`<button class="btn alt" style="width:100%;text-align:left;margin:0 0 6px;white-space:normal" data-apick="${i}">${esc(r.label)}</button>`).join('')}</div>`:(a.sres&&!a.sres.length?'<div style="font-size:12px;color:var(--muted);margin-top:6px">Nothing found. Try the street address, for example "5A Derrick Dr, Somerset West".</div>':'')}
-    <label>Or paste a Google Maps location</label><input class="in" data-af="locText" value="${esc(a.locText)}" placeholder="-34.11, 18.82"/><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">In Google Maps, press and hold on the place, then copy the two numbers at the top of the screen. Short links (maps.app.goo.gl) cannot be read, so use Search for it above.</div>
+    <label>Not at the spot? Find the place</label><input class="in" data-af="q" value="${esc(a.q||'')}" placeholder="Name or address, or paste a Google Maps location" autocomplete="off"/>
+    ${a.sbusy?'<div style="font-size:12px;color:var(--muted);margin-top:6px">Searching...</div>':''}
+    ${(a.lres&&a.lres.length)?`<div class="eb" style="margin-top:10px">Already on LekkeBru</div>${a.lres.map(x=>`<button class="btn alt" style="width:100%;text-align:left;margin:6px 0 0;white-space:normal" data-open="${x.id}">${esc(x.name)} <span style="opacity:.6;font-weight:400">${esc(x.area)}</span></button>`).join('')}`:''}
+    ${(a.sres&&a.sres.length)?`<div class="eb" style="margin-top:10px">${a.lres&&a.lres.length?'Not these? Add from the map':'Add from the map'}</div>${a.sres.map((r,i)=>`<button class="btn alt" style="width:100%;text-align:left;margin:6px 0 0;white-space:normal" data-apick="${i}">${esc(r.label)}</button>`).join('')}`:''}
+    ${(a.sres&&!a.sres.length&&!(a.lres&&a.lres.length)&&!a.sbusy)?'<div style="font-size:12px;color:var(--muted);margin-top:6px">Nothing found. Try the street address, for example "5A Derrick Dr, Somerset West".</div>':''}
     ${a.lat!=null?`<div class="ok">Location set: ${a.lat.toFixed(5)}, ${a.lng.toFixed(5)}</div>`:'<div style="font-size:12px;color:var(--muted);margin-top:6px">Location not set yet.</div>'}
   </div>
   <div class="sec"><h3>The place</h3>
@@ -1268,6 +1281,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.field){rec(state.detail)[t.dataset.field]=t.value;save()}
   if(t.dataset.draft)state.draft[t.dataset.draft]=t.value;
   if(t.dataset.af&&state.ad){state.ad[t.dataset.af]=t.value;if(t.dataset.af==='area')state.ad.areaTouched=true}
+  if(t.dataset.af==='q'){clearTimeout(_qT);_qT=setTimeout(doFind,600)}
   if(t.dataset.pf&&state.pn)state.pn[t.dataset.pf]=t.value;
   if(t.dataset.tagin!==undefined)state.tags=t.value;
   if(t.dataset.hf!==undefined)state.hf=t.value;

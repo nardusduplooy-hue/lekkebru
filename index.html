@@ -121,6 +121,7 @@ a.btn{display:inline-block;text-decoration:none}
 select.in{appearance:auto}
 .pill{border:0.5px solid var(--border);background:var(--card);border-radius:20px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--text);margin-left:8px}
 .leaflet-container{background:#E6EDF0;font-family:'DM Sans',sans-serif}
+.pickmap{height:230px;width:100%;border-radius:12px;overflow:hidden;border:0.5px solid var(--border);margin-top:6px}
 .lmapbox{height:clamp(250px,38vh,330px);width:100%}
 .cupwrap{background:none;border:none}
 .cupm{position:relative;width:40px;height:46px}
@@ -899,7 +900,7 @@ async function doFind(){const a=state.ad;if(!a)return;const q=(a.q||'').trim();
   const nq=normName(q);a.lres=vis().filter(x=>normName(x.name).includes(nq)).slice(0,4);a.sres=null;a.sbusy=true;renderKeep();
   let res=[];
   try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=za&addressdetails=1&q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});const j=await r.json();
-    res=j.map(x=>({lat:+x.lat,lng:+x.lon,name:x.name||'',label:(x.display_name||'').split(',').slice(0,4).join(',')}))}catch(err){toast('Search did not work. Check your internet and try again')}
+    res=j.map(x=>({lat:+x.lat,lng:+x.lon,name:x.name||'',label:(x.display_name||'').split(',').slice(0,4).join(','),area:(x.address&&(x.address.suburb||x.address.city_district||x.address.town||x.address.village||x.address.city))||''}))}catch(err){toast('Search did not work. Check your internet and try again')}
   if(!state.ad||state.ad.q!==a.q)return;
   a.sres=res.filter(r=>!a.lres.some(x=>x.lat!=null&&dist(x.lat,x.lng,r.lat,r.lng)<300));a.sbusy=false;renderKeep()}
 function spotLink(s){const base=SITE;if(String(s.id).indexOf('db-')===0)return base+'#spot='+encodeURIComponent(s.id);if(s.lat==null)return base;return base+'#s='+[s.name.replace(/~/g,'-'),s.type==='mobile'?'m':'f',s.area.replace(/~/g,'-'),s.lat.toFixed(5),s.lng.toFixed(5)].map(encodeURIComponent).join('~')}
@@ -912,18 +913,20 @@ function topBar(label){return `<div class="top"><button class="back" data-back="
 function addView(){
   const a=state.ad;
   const opts=[...new Set(areas().concat(['Somerset West','Sea Point','Green Point','Mouille Point']))];
-  let h=topBar('Cancel')+`<div class="hero"><h1>Add a cart<br><em>or shop</em></h1><p>Standing at the spot? Tap <b>Take a photo here</b> and the pin drops itself.</p></div>`;
+  let h=topBar('Cancel')+`<div class="hero"><h1>Add a cart<br><em>or shop</em></h1><p>Search for the place, or tap the map. A photo is optional.</p></div>`;
   if(a.dup&&a.dup.length)h+=`<div class="sp"><div class="eb">Possible duplicate</div><div class="ds" style="margin:6px 0">Already on the map nearby: <b>${a.dup.map(esc).join(', ')}</b>. Is it the same place?</div><button class="btn" data-adddup="1">It is different, add anyway</button> <button class="btn alt" data-back="1">Cancel</button></div>`;
-  h+=`<div class="sec"><h3>Photo and location</h3>
-    ${a.photo?`<div class="tiles"><div class="tile"><img src="${a.photo}" alt="Photo"/><button class="x" data-rmaddphoto="1" aria-label="Remove photo">x</button></div></div>`:'<div style="font-size:13px;color:var(--muted);line-height:1.4">Take a photo right here. We grab your location at the same time.</div>'}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="file">${a.photo?'Retake photo':'Take a photo here'}<input type="file" accept="image/*" capture="environment" data-upload="addphoto" data-gpsafter="1"/></label><label class="file alt">Choose from photos<input type="file" accept="image/*" data-upload="addphoto"/></label></div>
-    <button class="btn alt" data-gps="1">Use my current location</button>
-    <label>Not at the spot? Find the place</label><input class="in" data-af="q" value="${esc(a.q||'')}" placeholder="Name or address, or paste a Google Maps location" autocomplete="off"/>
+  h+=`<div class="sec"><h3>Where is it?</h3>
+    <label style="margin-top:0">Find the place</label><input class="in" data-af="q" value="${esc(a.q||'')}" placeholder="Name or address, or paste a Google Maps location" autocomplete="off"/>
     ${a.sbusy?'<div style="font-size:12px;color:var(--muted);margin-top:6px">Searching...</div>':''}
     ${(a.lres&&a.lres.length)?`<div class="eb" style="margin-top:10px">Already on LekkeBru</div>${a.lres.map(x=>`<button class="btn alt" style="width:100%;text-align:left;margin:6px 0 0;white-space:normal" data-open="${x.id}">${esc(x.name)} <span style="opacity:.6;font-weight:400">${esc(x.area)}</span></button>`).join('')}`:''}
     ${(a.sres&&a.sres.length)?`<div class="eb" style="margin-top:10px">${a.lres&&a.lres.length?'Not these? Add from the map':'Add from the map'}</div>${a.sres.map((r,i)=>`<button class="btn alt" style="width:100%;text-align:left;margin:6px 0 0;white-space:normal" data-apick="${i}">${esc(r.label)}</button>`).join('')}`:''}
-    ${(a.sres&&!a.sres.length&&!(a.lres&&a.lres.length)&&!a.sbusy)?'<div style="font-size:12px;color:var(--muted);margin-top:6px">Nothing found. Try the street address, for example "5A Derrick Dr, Somerset West".</div>':''}
-    ${a.lat!=null?`<div class="ok">Location set: ${a.lat.toFixed(5)}, ${a.lng.toFixed(5)}</div>`:'<div style="font-size:12px;color:var(--muted);margin-top:6px">Location not set yet.</div>'}
+    ${(a.sres&&!a.sres.length&&!(a.lres&&a.lres.length)&&!a.sbusy)?'<div style="font-size:12px;color:var(--muted);margin-top:6px">Nothing found. Try the street address, or tap the map below.</div>':''}
+    <label>Or tap the map to place the pin</label><div id="pickslot"></div>
+    ${a.lat!=null?`<div class="ok">Pin set. Drag the map and tap again to move it.</div>`:'<div style="font-size:12px;color:var(--muted);margin-top:6px">Tap the spot on the map. Zoom in for a more exact pin.</div>'}
+    <div style="border-top:0.5px solid var(--border);margin-top:14px;padding-top:12px"><div style="font-size:13px;color:var(--muted);line-height:1.4;margin-bottom:8px">Standing at the spot? ${a.photo?'':'Snap a photo and the pin drops itself.'}</div>
+    ${a.photo?`<div class="tiles"><div class="tile"><img src="${a.photo}" alt="Photo"/><button class="x" data-rmaddphoto="1" aria-label="Remove photo">x</button></div></div>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><label class="file">${a.photo?'Retake photo':'Take a photo here'}<input type="file" accept="image/*" capture="environment" data-upload="addphoto" data-gpsafter="1"/></label><label class="file alt">Choose from photos<input type="file" accept="image/*" data-upload="addphoto"/></label></div>
+    <button class="btn alt" data-gps="1">Use my current location</button></div>
   </div>
   <div class="sec"><h3>The place</h3>
     <label style="margin-top:0">Name</label><input class="in" data-af="name" value="${esc(a.name)}" placeholder="e.g. Sunrise Coffee Cart"/>
@@ -1094,7 +1097,7 @@ async function submitAdd(){
 function useGPS(tgt){
   if(!navigator.geolocation){toast('Location is not available on this device');return}
   toast('Finding you...');
-  navigator.geolocation.getCurrentPosition(p=>{const o=state[tgt];if(!o)return;o.lat=p.coords.latitude;o.lng=p.coords.longitude;o.locText='';if(tgt==='ad')suggestArea(o);render()},()=>toast('Could not get your location. Paste a Google Maps link instead.'),{enableHighAccuracy:true,timeout:12000});
+  navigator.geolocation.getCurrentPosition(p=>{const o=state[tgt];if(!o)return;o.lat=p.coords.latitude;o.lng=p.coords.longitude;o.locText='';if(tgt==='ad')suggestArea(o);render();if(tgt==='ad')reverseArea(o)},()=>toast('No problem. Type the place name above, or tap the map to place the pin.'),{enableHighAccuracy:true,timeout:12000});
 }
 async function askAdmin(){
   if(state.admin){toast('Admin is already on');return}
@@ -1148,11 +1151,29 @@ async function postBought(){
   state.posting=false;state.page=null;state.detail=null;state.bg=null;selectSpot(sp.id);
   toast(sharedEv?'Posted! The pin is flashing green for everyone':'Posted on this phone only. It flashes for everyone once sharing is connected');
 }
+async function reverseArea(a){if(!a||a.area||a.lat==null)return;
+  try{const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&addressdetails=1&lat='+a.lat+'&lon='+a.lng,{headers:{'Accept':'application/json'}});const j=await r.json();const d=j.address||{};
+    const n=d.suburb||d.city_district||d.town||d.village||d.city||'';if(n&&!a.area&&state.ad===a){a.area=n;render()}}catch(e){}}
+let pickMap=null,pickEl=null,pickMarker=null,pickLast=null;
+function ensurePick(){if(typeof L==='undefined')return null;
+  if(!pickMap){pickEl=document.createElement('div');pickEl.className='pickmap';
+    pickMap=L.map(pickEl,{zoomControl:true,attributionControl:false,minZoom:6,maxZoom:19}).setView([-33.95,18.6],10);
+    L.tileLayer(TILE_URL,{maxZoom:19}).addTo(pickMap);
+    pickMap.on('click',e=>{const a=state.ad;if(!a)return;a.lat=e.latlng.lat;a.lng=e.latlng.lng;a.locText='';a.sres=null;suggestArea(a);pickLast=a.lat+','+a.lng;render();reverseArea(a)})}
+  return pickMap}
+function mountPick(){const slot=document.getElementById('pickslot');if(!slot||state.page!=='add'||!state.ad)return;
+  if(!ensurePick()){slot.innerHTML='<div style="font-size:12px;color:var(--muted)">The map could not load.</div>';return}
+  if(pickEl.parentNode!==slot)slot.appendChild(pickEl);pickMap.invalidateSize(false);
+  const a=state.ad;
+  if(a.lat!=null){const k=a.lat+','+a.lng;if(!pickMarker)pickMarker=L.marker([a.lat,a.lng]).addTo(pickMap);else pickMarker.setLatLng([a.lat,a.lng]);
+    if(pickLast!==k){pickMap.setView([a.lat,a.lng],17,{animate:false});pickLast=k}}
+  else{if(pickMarker){pickMap.removeLayer(pickMarker);pickMarker=null}
+    if(pickLast!=='none'){const c=state.me||(SPOTS.find(x=>x.lat!=null&&x.area===state.area)||null);if(c)pickMap.setView([c.lat,c.lng],c.lat===(state.me&&state.me.lat)?14:13,{animate:false});else pickMap.setView([-33.95,18.6],10,{animate:false});pickLast='none'}}}
 function render(){
   const y=window.scrollY;
   document.getElementById('app').innerHTML=state.page==='bought'?boughtView():state.page==='owners'?ownersView():state.page==='osignin'?signinView():state.page==='add'?addView():state.page==='pin'?pinView():state.page==='notify'?notifyView():state.page==='claim'?claimView():state.detail?detail():home();
   window.scrollTo(0,y);
-  mountMap();
+  mountMap();mountPick();
 }
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 function exportAll(){
@@ -1203,7 +1224,7 @@ document.addEventListener('click',async e=>{
     try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=za&addressdetails=1&q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});const j=await r.json();
       a.sres=j.map(x=>({lat:+x.lat,lng:+x.lon,name:x.name||'',label:(x.display_name||'').split(',').slice(0,4).join(',')}))}catch(err){a.sres=[];toast('Search did not work. Check your internet and try again')}
     a.sbusy=false;render()}
-  else if(d.apick!==undefined){const a=state.ad,r=a.sres&&a.sres[+d.apick];if(!r)return;a.lat=r.lat;a.lng=r.lng;a.locText='';if(!a.name&&r.name)a.name=r.name;a.sres=null;suggestArea(a);render()}
+  else if(d.apick!==undefined){const a=state.ad,r=a.sres&&a.sres[+d.apick];if(!r)return;a.lat=r.lat;a.lng=r.lng;a.locText='';if(!a.name&&r.name)a.name=r.name;a.sres=null;suggestArea(a);if(!a.area&&r.area&&!a.areaTouched)a.area=r.area;render();reverseArea(a)}
   else if(d.adddup!==undefined){state.ad.confirmDup=true;state.ad.dup=null;submitAdd()}
   else if(d.submitadd!==undefined)submitAdd();
   else if(d.rmaddphoto!==undefined){state.ad.photo=null;render()}

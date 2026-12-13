@@ -343,7 +343,7 @@ function titleCase(t){return String(t||'').trim().replace(/\s+/g,' ').toLowerCas
 function normArea(t){const x=titleCase(t).slice(0,40);if(!x)return '';const ex=areas().find(a=>a.toLowerCase()===x.toLowerCase());return ex||x}
 function areaDistance(area,lat,lng){let m=Infinity;vis().forEach(x=>{if(x.area===area&&x.lat!=null){const d=dist(lat,lng,x.lat,x.lng)/1000;if(d<m)m=d}});return m}
 function nearestArea(lat,lng){let best=null;areas().forEach(a=>{const d=areaDistance(a,lat,lng);if(isFinite(d)&&(!best||d<best.km))best={area:a,km:d}});return best}
-function kmText(sp){if(!state.me||sp.lat==null)return '';const d=dist(state.me.lat,state.me.lng,sp.lat,sp.lng)/1000;return d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km'}
+function kmText(sp){if(!state.me||state.me.approx||sp.lat==null)return '';const d=dist(state.me.lat,state.me.lng,sp.lat,sp.lng)/1000;return d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km'}
 function suggestArea(a){if(a.areaTouched||a.lat==null)return;const n=nearestArea(a.lat,a.lng);a.area=(n&&n.km<=15)?n.area:''}
 function applyNear(fromUser){
   if(!state.me)return;
@@ -357,16 +357,22 @@ function applyNear(fromUser){
     state.far=nf;
   }
 }
+async function ipFallback(fromUser){
+  try{const r=await fetch('https://ipwho.is/');const j=await r.json();
+    if(j&&j.success&&typeof j.latitude==='number'&&j.latitude<-22&&j.latitude>-35.5&&j.longitude>16&&j.longitude<33.5){
+      state.me={lat:j.latitude,lng:j.longitude,approx:true};state.locAsk=false;applyNear(fromUser);render();
+      if(fromUser)toast('Showing coffee near your town');return true}}catch(e){}
+  if(fromUser)toast('Tap the area at the top to choose where you are');return false}
 function locate(fromUser){
   if(!navigator.geolocation){if(fromUser)toast('Location is not available on this device');return}
   if(fromUser)toast('Finding you...');
-  navigator.geolocation.getCurrentPosition(p=>{state.me={lat:p.coords.latitude,lng:p.coords.longitude};state.locAsk=false;applyNear(fromUser);render()},()=>{if(fromUser)toast('Could not get your location. Check that location is allowed for this site.')},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+  navigator.geolocation.getCurrentPosition(p=>{state.me={lat:p.coords.latitude,lng:p.coords.longitude};state.locAsk=false;applyNear(fromUser);render()},()=>{ipFallback(fromUser)},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
 }
 function initLocation(){
   let no=0;try{no=+localStorage.getItem('lekkebru:locno')||0}catch(e){}
   const askable=()=>{if(Date.now()-no>7*86400000){state.locAsk=true;render()}};
   if(navigator.permissions&&navigator.permissions.query){
-    navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate(false);else if(r.state==='prompt')askable()}).catch(askable);
+    navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate(false);else if(r.state==='denied')ipFallback(false);else if(r.state==='prompt')askable()}).catch(askable);
   }else askable();
 }
 function fold(t){return String(t||'').toLowerCase().replace(/[\u2019']/g,'')}

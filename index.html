@@ -524,6 +524,8 @@ async function loadShared(){
     if(r.ok){const rows=await r.json(),m={};rows.forEach(x=>{if(reported.indexOf(x.id)>-1)return;(m[x.spot_id]=m[x.spot_id]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-photos/'+x.path,tags:x.tags||[],author:x.author||'',at:x.created_at})});shared=m}
     try{const rc=await fetch(sbBase()+'/rest/v1/checkins?select=id,spot_id,name,has_photo,created_at&created_at=gte.'+encodeURIComponent(new Date(Date.now()-TICKER_MS).toISOString())+'&order=created_at.desc&limit=100',{headers:sbH()});if(rc.ok){const rows=await rc.json();liveShared=rows.map(x=>({id:x.id,spot_id:x.spot_id,name:x.name,has_photo:!!x.has_photo,at:Date.parse(x.created_at)}))}}catch(e){}
     try{const rs=await fetch(sbBase()+'/rest/v1/spots?select=id,name,type,area,lat,lng,ig,note,created_at&hidden=eq.false&order=created_at.asc&limit=2000',{headers:sbH()});if(rs.ok){state.spotsOk=true;syncSharedSpots(await rs.json())}}catch(e){}
+    try{const re=await fetch(sbBase()+'/rest/v1/spot_edits?select=spot_id,new_name,created_at&status=eq.approved&order=created_at.asc&limit=2000',{headers:sbH()});if(re.ok){const m={};(await re.json()).forEach(x=>{m[x.spot_id]=x.new_name});state.nameEdits=m}}catch(e){}
+    applyNameEdits();
     try{const rr=await fetch(sbBase()+'/rest/v1/ratings?select=spot_id,device,scores,created_at&hidden=eq.false&order=created_at.desc&limit=3000',{headers:sbH()});if(rr.ok)commRat=calcComm(await rr.json())}catch(e){}
     try{const rv=await fetch(sbBase()+'/rest/v1/videos?select=id,spot_id,path,author,created_at&hidden=eq.false&order=created_at.asc&limit=500',{headers:sbH()});if(rv.ok){const rows=await rv.json(),m={};rows.forEach(x=>{(m[x.spot_id]=m[x.spot_id]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-videos/'+x.path,author:x.author||''})});sharedVid=m}}catch(e){}
     const r2=await fetch(sbBase()+'/rest/v1/handles?select=spot_id,ig',{headers:sbH()});
@@ -553,6 +555,9 @@ async function shareHandle(id,ig){
   try{const r=await fetch(sbBase()+'/rest/v1/handles?on_conflict=spot_id',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'}),body:JSON.stringify({spot_id:id,ig})});if(r.ok){if(!sharedHnd[id])sharedHnd[id]=ig;return true}}catch(e){}
   return false;
 }
+const RENAME_ON=false;
+function myEdits(){try{return JSON.parse(localStorage.getItem('lekkebru:myedits')||'{}')}catch(e){return {}}}
+function applyNameEdits(){const E=Object.assign({},state.nameEdits||{},myEdits());SPOTS.forEach(sp=>{if(E[sp.id])sp.name=String(E[sp.id]).slice(0,60)})}
 async function shareSpot(sp){
   if(!sbOn())return null;
   try{const r=await fetch(sbBase()+'/rest/v1/spots',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({name:sp.name,type:sp.type,area:sp.area,lat:sp.lat,lng:sp.lng,ig:sp.ig||null,note:sp.note||null})});if(!r.ok)return null;const row=(await r.json())[0];return row&&row.id?row.id:null}catch(e){return null}
@@ -889,6 +894,7 @@ function detail(){
   if(owner)return h+ownerTools(s)+`<div class="sec" id="oacct"><h3>Account</h3><button class="btn alt" data-view="customer">View as a customer</button> <button class="btn alt" data-osignout="1">Sign out</button></div>`+ownerBar();
   h+=s.lat!=null?`<a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11l18-8-8 18-2-8z"/></svg>Get directions</a>`:`<div class="twin"><button data-pinit="${s.id}" style="flex:1">No pin yet. Drop the pin</button></div>`;
   h+=`<div class="twin"><button class="${isSaved(s.id)?'on':''}" data-save="${s.id}">${isSaved(s.id)?'&#9829; Saved':'&#9825; Save'}</button><button data-share="${s.id}">Share</button></div>`;
+  if(!s.owner&&RENAME_ON)h+=(state.rn&&state.rn.id===s.id)?`<div class="sec"><h3>Fix the name</h3><input class="in" data-rnval="1" value="${esc(state.rn.val)}" maxlength="60"/><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-rnsend="1" style="margin:0">Send</button><button class="btn alt" data-rncancel="1" style="margin:0">Cancel</button></div><div style="font-size:12px;color:var(--muted);margin-top:6px">You will see it straight away. Everyone else sees it once it is approved.</div></div>`:`<div style="text-align:center;padding:2px 20px 0"><button class="clr" data-rename="${s.id}">Wrong name? Suggest a fix</button></div>`;
   h+=`<div class="been"><h3>Been here, bru?</h3><div class="two"><button data-tab="ratings" style="color:var(--green)">Rate a visit</button><label class="file" style="margin:0;background:var(--card);color:var(--green);border:1px solid var(--border)">Add a photo<input type="file" accept="image/*" capture="environment" data-upload="vphoto" data-spot="${s.id}"/></label></div><button class="btn full" style="background:var(--green);margin-top:10px;width:100%" data-bought="${s.id}">I just bought a coffee</button></div>`;
   h+=`<div class="seg"><button class="${state.dtab==='about'?'on':''}" data-tab="about">About</button><button class="${state.dtab==='ratings'?'on':''}" data-tab="ratings">Ratings</button></div>`;
   return h+(state.dtab==='ratings'?ratingsTab(s,r):aboutTab(s,r,v))+tabbar();
@@ -1209,7 +1215,7 @@ function openDetail(id,view,tab){state.detail=id;state.view=view||'customer';sta
 document.addEventListener('click',async e=>{
   if(state.qOpen&&!e.target.closest('.searchwrap'))closeSearch();
   if(e.target.closest('.wm')){const now=Date.now();wmTaps=wmTaps.filter(t=>now-t<4000);wmTaps.push(now);if(wmTaps.length>=5){wmTaps=[];askAdmin()}return}
-  const t=e.target.closest('[data-bwa],[data-bwano],[data-fclose],[data-fdone],[data-afind],[data-sspick],[data-apick],[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-ocheck],[data-opinsubmit],[data-spick],[data-schange],[data-nav],[data-save],[data-areapick],[data-install],[data-noinst],[data-chip],[data-share],[data-onav],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
+  const t=e.target.closest('[data-bwa],[data-bwano],[data-fclose],[data-rename],[data-rnsend],[data-rncancel],[data-fdone],[data-afind],[data-sspick],[data-apick],[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-ocheck],[data-opinsubmit],[data-spick],[data-schange],[data-nav],[data-save],[data-areapick],[data-install],[data-noinst],[data-chip],[data-share],[data-onav],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
   if(!t)return;
   const d=t.dataset,id=state.detail;
   if(d.nav){state.tab=d.nav;state.detail=null;state.page=null;window.scrollTo(0,0);render()}
@@ -1254,6 +1260,13 @@ document.addEventListener('click',async e=>{
   else if(d.cover!==undefined){const ph=vend(id).photos,i=parseInt(d.cover,10);ph.unshift(ph.splice(i,1)[0]);state.mainIdx=0;save();render();toast('Cover photo changed')}
   else if(d.vroast){const v=vend(id);v.roast=v.roast===d.vroast?'':d.vroast;save();render()}
   else if(d.owner!==undefined){const oid=(d.owner&&d.owner!=='1')?d.owner:'narries-brew';if(!canOwner(oid))return;state.area=spot(oid).area;openDetail(oid,'owner','about')}
+  else if(d.rename!==undefined){const sp=spot(d.rename);if(!sp)return;state.rn={id:sp.id,val:sp.name};render()}
+  else if(d.rncancel!==undefined){state.rn=null;render()}
+  else if(d.rnsend!==undefined){const r=state.rn;if(!r)return;const v=String(r.val||'').trim().slice(0,60),sp=spot(r.id);if(!v){toast('Type the name first');return}
+    if(sp&&v===sp.name){state.rn=null;render();return}
+    const m=myEdits();m[r.id]=v;try{localStorage.setItem('lekkebru:myedits',JSON.stringify(m))}catch(e){}
+    if(sbOn()){try{await fetch(sbBase()+'/rest/v1/spot_edits',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({spot_id:r.id,new_name:v,dev:devId()})})}catch(e){}}
+    state.rn=null;applyNameEdits();render();toast('Thanks! You see it now. Everyone sees it once approved.')}
   else if(d.fclose!==undefined){try{localStorage.setItem('lekkebru:fdone','1')}catch(e){}render()}
   else if(d.fdone!==undefined){try{localStorage.setItem('lekkebru:fdone','1')}catch(e){}}
   else if(d.bwano!==undefined){state.bshare=null;render()}
@@ -1317,6 +1330,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.draft)state.draft[t.dataset.draft]=t.value;
   if(t.dataset.af&&state.ad){state.ad[t.dataset.af]=t.value;if(t.dataset.af==='area')state.ad.areaTouched=true}
   if(t.dataset.af==='q'){clearTimeout(_qT);_qT=setTimeout(doFind,600)}
+  if(t.dataset.rnval!==undefined&&state.rn)state.rn.val=t.value;
   if(t.dataset.pf&&state.pn)state.pn[t.dataset.pf]=t.value;
   if(t.dataset.tagin!==undefined)state.tags=t.value;
   if(t.dataset.hf!==undefined)state.hf=t.value;
@@ -1378,6 +1392,7 @@ render();
 initLocation();
 if(ownerLinkCode){state.oc=ownerLinkCode;ownerLogin(true)}
 setInterval(()=>{if(!document.hidden)softRender()},60000);
+applyNameEdits();
 function normName(n){return String(n||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'')}
 fetch('cafes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(arr=>{
   if(!Array.isArray(arr)||!arr.length)return;
@@ -1388,7 +1403,7 @@ fetch('cafes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(arr=>{
     same.forEach(x=>{if(x.lat==null){x.lat=a[2];x.lng=a[3];x.pinSrc='osm';dup=true}else if(dist(x.lat,x.lng,a[2],a[3])<300)dup=true});
     if(dup)return;
     SPOTS.push({id:id,name:a[1],type:'fixed',area:a[4]||'Cape Town',lat:a[2],lng:a[3],src:'osm',addr:a[5]||'',web:a[6]||''});added++});
-  if(added||true){try{render()}catch(e){}}
+  applyNameEdits();if(added||true){try{render()}catch(e){}}
 }).catch(()=>{});
 if(sbOn()){loadShared().then(syncLocal);setInterval(()=>{if(!document.hidden)loadShared()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShared()})}
 </script>

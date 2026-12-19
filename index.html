@@ -1394,7 +1394,7 @@ if(ownerLinkCode){state.oc=ownerLinkCode;ownerLogin(true)}
 setInterval(()=>{if(!document.hidden)softRender()},60000);
 applyNameEdits();
 function normName(n){return String(n||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'')}
-fetch('cafes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(arr=>{
+Promise.all(['cafes.json','cafes-gauteng.json'].map(f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[]))).then(parts=>{const arr=[].concat(...parts.map(x=>Array.isArray(x)?x:[]));
   if(!Array.isArray(arr)||!arr.length)return;
   const by={};SPOTS.forEach(x=>{(by[normName(x.name)]=by[normName(x.name)]||[]).push(x)});
   let added=0;

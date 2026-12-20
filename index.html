@@ -335,7 +335,7 @@ function coverSrc(s){const it=galleryItems(s);return it.length?it[0].src:null}
 function igOf(s){const h=hnd[s.id]||{};return String(s.ig||sharedHnd[s.id]||h.ig||'').replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'')}
 function img(s,cls){const src=coverSrc(s);if(!src)return `<div class="${cls} ph">${logo()}</div>`;return `<img class="${cls}" src="${src}" alt="" style="object-position:${s.owner?'38% 35%':'center'}" onerror="this.style.visibility='hidden'"/>`}
 const SITE='https://lekkebru.com/';
-let state={tab:'explore',filter:'all',area:'Strand',sel:null,detail:null,view:'customer',dtab:'about',draft:{},mainIdx:0,page:null,pid:null,ad:null,cl:null,pn:null,justAdded:false,claimDone:false,tags:'',hf:'',jp:null,jptags:'',oc:'',q:'',qOpen:false,geoView:null,geoFitted:false,geoBusy:false,rg:null,owned:(()=>{try{const a=JSON.parse(localStorage.getItem('lekkebru:owned')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})(),admin:(()=>{try{return localStorage.getItem('lekkebru:admin')==='1'}catch(e){return false}})()};
+let state={tab:'explore',filter:'all',area:'',sel:null,detail:null,view:'customer',dtab:'about',draft:{},mainIdx:0,page:null,pid:null,ad:null,cl:null,pn:null,justAdded:false,claimDone:false,tags:'',hf:'',jp:null,jptags:'',oc:'',q:'',qOpen:false,geoView:null,geoFitted:false,geoBusy:false,rg:null,owned:(()=>{try{const a=JSON.parse(localStorage.getItem('lekkebru:owned')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})(),admin:(()=>{try{return localStorage.getItem('lekkebru:admin')==='1'}catch(e){return false}})()};
 function initDraft(id){const s=spot(id);const sp=s&&s.owner?vend(id).special:null;state.draft={stitle:sp?sp.title:'',sdesc:sp?sp.desc:'',sprice:sp?sp.price:'',suntil:sp?sp.until:'',iname:'',iprice:''}}
 
 // ===== Where you are: open on the nearest area =====
@@ -659,7 +659,7 @@ function icoSVG(k){const a='width="24" height="24" viewBox="0 0 24 24" fill="non
  return '<svg '+a+'>'+m[k]+'</svg>'}
 function tabbar(){const T=[['explore','Explore'],['map','Map'],['add','Add a spot'],['more','More']];return `<nav class="tabbar" aria-label="Main">${T.map(t=>t[0]==='add'?`<button class="addtab" data-addspot="1">${icoSVG('add')}${t[1]}</button>`:`<button class="${(!state.detail&&!state.page&&(state.tab===t[0]||(t[0]==='more'&&state.tab==='saved')))?'on':''}" data-nav="${t[0]}">${icoSVG(t[0])}${t[1]}</button>`).join('')}</nav>`}
 function ownerBar(){const T=[['home','Home'],['spot','My spot'],['uploads','Uploads'],['account','Account']];return `<nav class="tabbar" aria-label="Owner">${T.map(t=>`<button data-onav="${t[0]}">${icoSVG(t[0])}${t[1]}</button>`).join('')}</nav>`}
-function appHeader(){return `<div class="top"><div class="wm">${logo()}Lekke<em>Bru</em></div><button class="areapill" data-areapick="1">${pinSVG()}${esc(state.area)} &#9662;</button></div>`}
+function appHeader(){return `<div class="top"><div class="wm">${logo()}Lekke<em>Bru</em></div><button class="areapill" data-areapick="1">${pinSVG()}${esc(state.area||'Choose a place')} &#9662;</button></div>`}
 function heartBtn(id){return `<button class="heart${isSaved(id)?' on':''}" data-save="${id}" aria-label="${isSaved(id)?'Remove from Saved':'Save'}"><svg width="24" height="24" viewBox="0 0 24 24" fill="${isSaved(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg></button>`}
 function spotCard(s){const rt=overall(s.id),ig=igOf(s),st=statusChip(s.id),dk=state.me&&s.lat!=null?kmText(s):'';
   return `<div class="card2" data-open="${s.id}" role="button">${img(s,'thumb')}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;display:block">${esc(s.name)}${s.owner&&!s.pub?'<span class="tag-test">test</span>':''}${s.user&&!s.pub?'<span class="tag-test">visitor added</span>':''}</span><span style="font-size:12px;color:var(--muted);display:block;margin-top:2px">${typeLabel(s.type)} &middot; ${esc(s.area)}${dk?' &middot; '+dk:''}</span><span style="display:block;margin-top:5px">${st||'<span style="font-size:12px;font-style:italic;color:var(--muted)">Hours not confirmed</span>'}${rt?` <span style="font-size:12px;color:var(--text);font-weight:600">${beans(rt)} ${rt}${commRat[s.id]?' ('+commRat[s.id].n+')':''}</span>`:''}</span></span>${heartBtn(s.id)}</div>`}
@@ -667,10 +667,10 @@ function installBox(force){if(isStandalone())return '';let k='';try{k=localStora
   let body;if(deferredInstall)body=`<button class="btn" style="margin-top:8px" data-install="1">Install LekkeBru</button>`;else if(isIOS())body=`On your iPhone: open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.`;else body=`On Android: tap the <b>three dots</b> in Chrome, then <b>Add to Home screen</b>.`;
   return `<div class="instbox"><b>Add LekkeBru to your Home Screen</b><br>${body}${force?'':`<div><button class="clr" style="margin-top:6px" data-noinst="1">Not now</button></div>`}</div>`}
 
-function listForExplore(){const P=partition(state.area);let L=P.list.slice();const f=state.filter;
+function listForExplore(){const nearMode=!!(state.me&&!state.areaChosen);let L=nearMode?vis().filter(x=>x.lat!=null).sort((a,b)=>dist(state.me.lat,state.me.lng,a.lat,a.lng)-dist(state.me.lat,state.me.lng,b.lat,b.lng)).slice(0,40):partition(state.area).list.slice();const unp=nearMode?[]:partition(state.area).unp;const f=state.filter;
   if(f==='open')L=L.filter(x=>isOpenish(x.id));else if(f==='mobile')L=L.filter(x=>x.type==='mobile');else if(f==='fixed')L=L.filter(x=>x.type==='fixed');
   if(state.me)L.sort((a,b)=>{const x=a.lat==null?1e9:dist(state.me.lat,state.me.lng,a.lat,a.lng),y=b.lat==null?1e9:dist(state.me.lat,state.me.lng,b.lat,b.lng);return x-y});
-  return {L,unp:P.unp}}
+  return {L,unp}}
 function exploreView(){
   const {L,unp}=listForExplore(),open=L.filter(x=>isOpenish(x.id)),rest=L.filter(x=>!isOpenish(x.id));
   const F=[['all','All'],['open','Open now'],['mobile','Caravans'],['fixed','Shops']];
@@ -679,7 +679,9 @@ function exploreView(){
   <div class="chips">${F.map((c,i)=>`<button class="${state.filter===c[0]?'on':''}" data-chip="${c[0]}">${c[1]}</button>`+(i===0?`<button class="addchip" data-addspot="1">+ Add a spot</button>`:'')).join('')}<button data-nav="saved">&#9825; Saved${saved.length?' ('+saved.length+')':''}</button></div>${tickerHTML()}`;
   if(state.filter==='all'&&open.length)h+=`<div class="sechead">Open now</div><div style="padding:0 20px">${open.map(spotCard).join('')}</div>`;
   const other=state.filter==='all'?rest:L;
-  h+=`<div class="sechead">${state.filter==='open'?'Open now':'Coffee in '+esc(state.area)}</div><div style="padding:0 20px">`;
+  if(!state.area&&!state.me){h+=`<div class="sechead">Where are you?</div><div style="padding:0 20px;font-size:14px;color:var(--muted);line-height:1.5">Tap Near me, or pick a place to see its coffee.</div><div style="padding:8px 20px 0">${areas().map(a=>`<button class="btn alt" style="margin:4px" data-area="${esc(a)}">${esc(a)}</button>`).join('')}</div><div class="foot">Cafe locations: map data from OpenStreetMap contributors.</div>`;return h}
+  if(!L.length&&!open.length){h+=`<div class="sechead">Be the first</div><div style="padding:0 20px"><div class="prev2"><div style="font-weight:500">No coffee spots in ${esc(state.area||'this place')} yet</div><div class="blurb" style="margin-top:4px">Know a lekker coffee spot here? Add it, and it shows up for everyone.</div><button class="btn" data-addspot="1">Add a cart or shop here</button></div></div>`}
+  h+=`<div class="sechead">${state.filter==='open'?'Open now':(!state.areaChosen&&state.me?'Nearest to you':'Coffee in '+esc(state.area))}</div><div style="padding:0 20px">`;
   if(!L.length)h+=`<div style="font-size:13px;color:var(--muted);line-height:1.45;padding:6px 0">${state.filter==='open'?'Nobody has marked themselves open right now. Check back soon, or see all spots.':'No pinned spots here yet. Be the first to add one.'}</div>`;
   h+=other.map(spotCard).join('')+`<button class="btn alt full" style="margin:4px 0 0;width:100%" data-addspot="1">+ Add a coffee spot</button></div>`;
   if(unp.length){h+=`<div class="sechead">Needs a pin</div><div style="padding:0 20px"><div style="font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.4">Found online but not pinned yet. If you are there, open one and drop its pin.</div>${unp.map(spotCard).join('')}</div>`}
@@ -950,7 +952,7 @@ function notifyMsg(s){const ig=igOf(s);return `Hi${ig?' @'+ig:''}! I just added 
 function waNum(c){if(!c||c.kind!=='whatsapp')return '';let d=String(c.val||'').replace(/\D/g,'');if(d.startsWith('0'))d='27'+d.slice(1);return d.length>=10?d:''}
 function igHandle(c){if(!c||c.kind!=='instagram')return '';return String(c.val||'').trim().replace(/^.*instagram\.com\//,'').replace(/^@/,'').replace(/[\/\s?].*$/,'').replace(/[^A-Za-z0-9._]/g,'')}
 function copyText(txt,done){const fb=()=>{const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand('copy');done&&done()}catch(e){toast('Could not copy')}t.remove()};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(()=>done&&done()).catch(fb)}else fb()}
-function newDraft(){return {mine:false,name:'',type:'fixed',area:state.far?'':(state.area||'Strand'),areaTouched:false,lat:null,lng:null,locText:'',photo:null,ig:'',ckind:'whatsapp',cval:'',note:'',dup:null,confirmDup:false}}
+function newDraft(){return {mine:false,name:'',type:'fixed',area:state.far?'':(state.area||''),areaTouched:false,lat:null,lng:null,locText:'',photo:null,ig:'',ckind:'whatsapp',cval:'',note:'',dup:null,confirmDup:false}}
 function topBar(label){return `<div class="top"><button class="back" data-back="1">&larr; ${label}</button><div class="wm">${logo()}Lekke<em>Bru</em></div></div>`}
 function addView(){
   const a=state.ad;
@@ -973,7 +975,7 @@ function addView(){
   <div class="sec"><h3>The place</h3>
     <label style="margin-top:0">Name</label><input class="in" data-af="name" value="${esc(a.name)}" placeholder="e.g. Sunrise Coffee Cart"/>
     <label>What is it?</label><div class="roasts"><button class="rb${a.type==='fixed'?' on':''}" data-atype="fixed">Shop or cafe</button><button class="rb${a.type==='mobile'?' on':''}" data-atype="mobile">Cart, trailer or kiosk</button></div>
-    <label>Town or city</label><input class="in" list="areas-dl" data-af="area" value="${esc(a.area)}" placeholder="e.g. Strand, Hermanus, Sea Point" autocomplete="off"/><datalist id="areas-dl">${areas().map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+    <label>Town or city</label><input class="in" list="areas-dl" data-af="area" value="${esc(a.area)}" placeholder="e.g. Alicante, Brooklyn, Strand" autocomplete="off"/><datalist id="areas-dl">${areas().map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
     <div style="font-size:12px;color:var(--muted);margin-top:4px">${a.lat!=null&&!a.area?'We could not match a nearby area, so type the town or city.':'Pick one from the list or type a new town or city.'}</div>
     <label>Their Instagram (optional, so people can tag them)</label><input class="in" data-af="ig" value="${esc(a.ig)}" placeholder="@theirhandle"/>
   </div>

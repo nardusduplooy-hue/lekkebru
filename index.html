@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="icon-192.png"/>
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="canonical" href="https://lekkebru.com/"/>
-<meta name="description" content="Find coffee carts and shops near you in South Africa. See who is open right now."/>
+<meta name="description" content="Find coffee carts and shops near you, anywhere in the world. See who is open right now."/>
 <link rel="stylesheet" href="leaflet/leaflet.css"/>
 <title>LekkeBru</title>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
@@ -355,11 +355,13 @@ function applyNear(fromUser){
     const nf=n?{area:n.area,km:Math.round(n.km)}:{area:null,km:null};
     if(!state.far||state.far.area!==nf.area)state.farFitted=false;
     state.far=nf;
+    if(!state.me.cityAsked){state.me.cityAsked=true;cityOf(state.me.lat,state.me.lng).then(c=>{if(!c||!state.me)return;state.me.city=c;if(!state.areaChosen){state.area=c;lastFit=null}render()})}
   }
 }
+async function cityOf(lat,lng){try{const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&lat='+lat+'&lon='+lng,{headers:{'Accept':'application/json'}});const j=await r.json();const d=j.address||{};return titleCase(d.city||d.town||d.municipality||d.county||d.state||'')}catch(e){return ''}}
 async function ipFallback(fromUser){
   try{const r=await fetch('https://ipwho.is/');const j=await r.json();
-    if(j&&j.success&&typeof j.latitude==='number'&&j.latitude<-22&&j.latitude>-35.5&&j.longitude>16&&j.longitude<33.5){
+    if(j&&j.success&&typeof j.latitude==='number'&&typeof j.longitude==='number'){
       state.me={lat:j.latitude,lng:j.longitude,approx:true};state.locAsk=false;applyNear(fromUser);render();
       if(fromUser)toast('Showing coffee near your town');return true}}catch(e){}
   if(fromUser)toast('Tap the area at the top to choose where you are');return false}
@@ -400,7 +402,7 @@ async function geocodeTown(raw){
   state.geoBusy=true;const el=document.getElementById('sres');if(el)el.innerHTML=searchResults(state.q);
   let hit=null;
   try{
-    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=za&addressdetails=1&q='+encodeURIComponent(raw),{headers:{'Accept-Language':'en'}});
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q='+encodeURIComponent(raw),{headers:{'Accept-Language':'en'}});
     if(r.ok){const rows=await r.json();if(rows&&rows[0]){const a=rows[0].address||{};hit={lat:+rows[0].lat,lng:+rows[0].lon,name:a.city||a.town||a.village||a.suburb||a.hamlet||a.municipality||rows[0].name||titleCase(raw)}}}
   }catch(e){}
   state.geoBusy=false;
@@ -409,12 +411,12 @@ async function geocodeTown(raw){
   if(ex){goArea(ex);return}
   clearSearch();state.geoView={lat:hit.lat,lng:hit.lng,name:hit.name};state.geoFitted=false;state.sel=null;state.scrollTop=true;render();
 }
-function r0(raw){return 'Could not find \u201c'+raw+'\u201d in South Africa'}
+function r0(raw){return 'Could not find \u201c'+raw+'\u201d'}
 function geoCard(){return state.geoView?`<div class="prev2" style="margin-top:10px;background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">${esc(state.geoView.name)}: no LekkeBru spots yet</div><div class="blurb" style="margin-top:4px">Know a lekker coffee spot here? Be the first to add it. Stand at the spot and use your location when you add it.</div><button class="btn" data-addspot="1" data-geo="1">Add a cart or shop in ${esc(state.geoView.name)}</button> <button class="btn alt" data-geoback="1">Back</button></div>`:''}
 function pinSVG(){return '<svg width="12" height="14" viewBox="0 0 24 28" style="vertical-align:-2px;margin-right:4px" aria-hidden="true"><path d="M12 1C6.5 1 2.5 5 2.5 10.2c0 6.6 9.5 16.3 9.5 16.3s9.5-9.7 9.5-16.3C21.5 5 17.5 1 12 1z" fill="currentColor"/><circle cx="12" cy="10" r="3.6" fill="#fff"/></svg>'}
 function tabAreas(){let ar=areas();if(state.me){ar=ar.slice().sort((a,b)=>{const x=areaDistance(a,state.me.lat,state.me.lng),y=areaDistance(b,state.me.lat,state.me.lng);return x===y?0:x-y})}return ar}
 function locBanner(){return (state.locAsk&&!state.me)?`<div class="prev2" style="margin-top:10px;background:var(--green-l);border-color:#97C459"><div style="font-weight:500">See the coffee near you?</div><div class="blurb" style="margin-top:4px">Allow your location and LekkeBru opens on the area you are in.</div><button class="btn" data-locate="1">Use my location</button> <button class="btn alt" data-locno="1">Not now</button></div>`:''}
-function farCard(){return (state.far&&state.me&&!state.geoView)?`<div class="prev2" style="margin-top:10px;background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">No LekkeBru spots near you yet</div><div class="blurb" style="margin-top:4px">${state.far.area?'The nearest area is '+esc(state.far.area)+', about '+state.far.km+' km away. ':''}Know a lekker coffee spot where you are? Be the first to add it.</div><button class="btn" data-addspot="1" data-here="1">Add a cart or shop here</button>${state.far.area?` <button class="btn alt" data-areago="${esc(state.far.area)}">Look at ${esc(state.far.area)}</button>`:''}</div>`:''}
+function farCard(){return (state.far&&state.me&&!state.geoView)?`<div class="prev2" style="margin-top:10px;background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">No LekkeBru spots near you yet</div><div class="blurb" style="margin-top:4px">${state.far.area&&state.far.km<=500?'The nearest area is '+esc(state.far.area)+(state.me&&!state.me.approx?', about '+state.far.km+' km away':'')+'. ':''}Know a lekker coffee spot where you are? Be the first to add it.</div><button class="btn" data-addspot="1" data-here="1">Add a cart or shop here</button>${state.far.area&&state.far.km<=500?` <button class="btn alt" data-areago="${esc(state.far.area)}">Look at ${esc(state.far.area)}</button>`:''}</div>`:''}
 const TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 let lmap=null,mapEl=null,markerLayer=null,lastFit=null,mapBusy=false;
 function partition(area){const all=vis().filter(x=>x.area===area);return {list:all.filter(x=>x.lat!=null),unp:all.filter(x=>x.lat==null)}}
@@ -752,7 +754,7 @@ const PKEY2='lekkebru:opins';let ownerPins={};try{ownerPins=JSON.parse(localStor
 function savePins(){try{localStorage.setItem(PKEY2,JSON.stringify(ownerPins))}catch(e){}}
 let vendSynced=false,lastPushed={},pushT=null,pushing=false;
 function vendData(v){return {open:!!v.open,openedAt:v.openedAt||null,lat:(typeof v.lat==='number'?v.lat:null),lng:(typeof v.lng==='number'?v.lng:null),locAt:v.locAt||null,special:v.special||null,about:v.about||'',roast:v.roast||'',beans:v.beans||'',flat:v.flat||'',menu:v.menu||[],menuPhotos:v.menuPhotos||[],photos:v.photos||[]}}
-function applyRoam(id){const sp=spot(id),v=vend(id);if(sp&&sp.pub&&sp.type==='mobile'&&typeof v.lat==='number'&&typeof v.lng==='number'&&v.lat>=-35.5&&v.lat<=-22&&v.lng>=16&&v.lng<=33.5){sp.lat=v.lat;sp.lng=v.lng;sp.roam=true}}
+function applyRoam(id){const sp=spot(id),v=vend(id);if(sp&&sp.pub&&sp.type==='mobile'&&typeof v.lat==='number'&&typeof v.lng==='number'&&Math.abs(v.lat)<=90&&Math.abs(v.lng)<=180){sp.lat=v.lat;sp.lng=v.lng;sp.roam=true}}
 function getPos(){return new Promise(res=>{if(!navigator.geolocation){res(null);return}navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res(null),{enableHighAccuracy:true,timeout:12000,maximumAge:30000})})}
 function markClaimed(id){const s=spot(id);if(s){s.owner=true;s.pub=true}return s}
 function mergeVendor(id,data){const v=vend(id);const dirty=lastPushed[id]!==undefined&&JSON.stringify(vendData(v))!==lastPushed[id];if(canOwner(id)&&dirty)return;
@@ -903,7 +905,7 @@ function detail(){
 function dist(la1,lo1,la2,lo2){const R=6371000,t=x=>x*Math.PI/180,a=Math.sin(t(la2-la1)/2)**2+Math.cos(t(la1))*Math.cos(t(la2))*Math.sin(t(lo2-lo1)/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
 function nearby(lat,lng,name){const n=name.trim().toLowerCase();return vis().filter(x=>(x.lat!=null&&dist(x.lat,x.lng,lat,lng)<60)||x.name.toLowerCase()===n).map(x=>x.name)}
 let _shortWarn=0;
-function parseLoc(str){str=String(str);const g=str.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);if(g)str=g[1]+','+g[2];if(/goo\.gl|maps\.app/i.test(str)&&Date.now()-_shortWarn>4000){_shortWarn=Date.now();toast('That short link has no location inside. Type the place name in Search for it instead.');return null}const m=String(str).match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})/);if(!m)return null;const la=+m[1],lo=+m[2];if(la<-35.5||la>-22||lo<16||lo>33.5){toast('That does not look like a South African location');return null}return [la,lo]}
+function parseLoc(str){str=String(str);const g=str.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);if(g)str=g[1]+','+g[2];if(/goo\.gl|maps\.app/i.test(str)&&Date.now()-_shortWarn>4000){_shortWarn=Date.now();toast('That short link has no location inside. Type the place name in Search for it instead.');return null}const m=String(str).match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})/);if(!m)return null;const la=+m[1],lo=+m[2];if(!(Math.abs(la)<=90&&Math.abs(lo)<=180)){toast('Those coordinates do not look right');return null}return [la,lo]}
 let _qT=null;
 function renderKeep(){const el=document.activeElement,f=el&&el.dataset&&el.dataset.af==='q',pos=f?el.selectionStart:0;render();if(f){const i=document.querySelector('[data-af="q"]');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}}}}
 async function doFind(){const a=state.ad;if(!a)return;const q=(a.q||'').trim();
@@ -911,7 +913,7 @@ async function doFind(){const a=state.ad;if(!a)return;const q=(a.q||'').trim();
   const pl=parseLoc(q);if(pl){a.lat=pl[0];a.lng=pl[1];a.locText='';a.sres=null;a.lres=null;suggestArea(a);renderKeep();return}
   const nq=normName(q);a.lres=vis().filter(x=>normName(x.name).includes(nq)).slice(0,4);a.sres=null;a.sbusy=true;renderKeep();
   let res=[];
-  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=za&addressdetails=1&q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});const j=await r.json();
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});const j=await r.json();
     res=j.map(x=>({lat:+x.lat,lng:+x.lon,name:x.name||'',label:(x.display_name||'').split(',').slice(0,4).join(','),area:(x.address&&(x.address.suburb||x.address.city_district||x.address.town||x.address.village||x.address.city))||''}))}catch(err){toast('Search did not work. Check your internet and try again')}
   if(!state.ad||state.ad.q!==a.q)return;
   a.sres=res.filter(r=>!a.lres.some(x=>x.lat!=null&&dist(x.lat,x.lng,r.lat,r.lng)<300));a.sbusy=false;renderKeep()}
@@ -1233,7 +1235,7 @@ document.addEventListener('click',async e=>{
   else if(d.ckind){state.ad.ckind=d.ckind;render()}
   else if(d.gps!==undefined)useGPS('ad');
   else if(d.afind!==undefined){const a=state.ad,q=(a.q||'').trim();if(!q){toast('Type the place name or address first');return}a.sbusy=true;a.sres=null;render();
-    try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=za&addressdetails=1&q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});const j=await r.json();
+    try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});const j=await r.json();
       a.sres=j.map(x=>({lat:+x.lat,lng:+x.lon,name:x.name||'',label:(x.display_name||'').split(',').slice(0,4).join(',')}))}catch(err){a.sres=[];toast('Search did not work. Check your internet and try again')}
     a.sbusy=false;render()}
   else if(d.apick!==undefined){const a=state.ad,r=a.sres&&a.sres[+d.apick];if(!r)return;a.lat=r.lat;a.lng=r.lng;a.locText='';if(!a.name&&r.name)a.name=r.name;a.sres=null;suggestArea(a);if(!a.area&&r.area&&!a.areaTouched)a.area=r.area;render();reverseArea(a)}
@@ -1314,7 +1316,7 @@ document.addEventListener('click',async e=>{
   else if(d.clear){const r=rec(id);delete r.scores[d.clear];save();render()}
   else if(d.shrate){shareRating(d.shrate)}
   else if(d.export!==undefined)exportAll();
-  else if(d.setopen!==undefined){const v=vend(id),sp=spot(id),opening=d.setopen==='1';if(opening&&sp&&sp.pub&&sp.type==='mobile'){toast('Finding your location...');const pos=await getPos();if(pos&&pos.lat>=-35.5&&pos.lat<=-22&&pos.lng>=16&&pos.lng<=33.5){v.lat=pos.lat;v.lng=pos.lng;v.locAt=Date.now();sp.lat=pos.lat;sp.lng=pos.lng;sp.roam=true}else{toast('Could not get your location. Allow location so customers can find you.')}}v.open=opening;v.openedAt=Date.now();save();render();toast(v.open?(sp&&sp.pub&&sp.type==='mobile'&&v.locAt&&Date.now()-v.locAt<20000?'You are open here. Your pin has moved.':'You are marked open'):'You are marked closed')}
+  else if(d.setopen!==undefined){const v=vend(id),sp=spot(id),opening=d.setopen==='1';if(opening&&sp&&sp.pub&&sp.type==='mobile'){toast('Finding your location...');const pos=await getPos();if(pos&&Math.abs(pos.lat)<=90&&Math.abs(pos.lng)<=180){v.lat=pos.lat;v.lng=pos.lng;v.locAt=Date.now();sp.lat=pos.lat;sp.lng=pos.lng;sp.roam=true}else{toast('Could not get your location. Allow location so customers can find you.')}}v.open=opening;v.openedAt=Date.now();save();render();toast(v.open?(sp&&sp.pub&&sp.type==='mobile'&&v.locAt&&Date.now()-v.locAt<20000?'You are open here. Your pin has moved.':'You are marked open'):'You are marked closed')}
   else if(d.pub!==undefined){const v=vend(id),dr=state.draft;if(!dr.stitle.trim()){toast('Add a name for the special first');return}v.special={title:dr.stitle.trim(),desc:dr.sdesc.trim(),price:dr.sprice.trim(),until:dr.suntil};save();render();toast('Special published')}
   else if(d.rmspecial!==undefined){const v=vend(id);v.special=null;save();initDraft(id);render();toast('Special removed')}
   else if(d.additem!==undefined){const v=vend(id),dr=state.draft;if(!dr.iname.trim()){toast('Type an item name first');return}v.menu.push({n:dr.iname.trim(),p:dr.iprice.trim()});dr.iname='';dr.iprice='';save();render()}

@@ -498,7 +498,7 @@ const VID_MAX=26214400;
 function videosHTML(s){const v=sharedVid[s.id]||[];if(!v.length)return '';return `<div class="sec"><h3>Videos</h3>${v.map(x=>`<div style="margin-bottom:12px"><video controls playsinline preload="metadata" src="${x.src}" style="width:100%;max-height:420px;border-radius:12px;background:#000"></video><div class="note" style="margin-top:4px">${x.author?'Video by '+esc(x.author):'Visitor video'}</div></div>`).join('')}</div>`}
 async function uploadVideo(id,file,author){try{const ext=/webm/.test(file.type)?'webm':(/quicktime|mov/i.test(file.type+file.name)?'mov':'mp4');const ct=ext==='webm'?'video/webm':(ext==='mov'?'video/quicktime':'video/mp4');const safe=String(id).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,60);const path=safe+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;const up=await fetch(sbBase()+'/storage/v1/object/spot-videos/'+path,{method:'POST',headers:sbH({'Content-Type':ct,'x-upsert':'false'}),body:file});if(!up.ok)return null;const body={spot_id:id,path};if(author)body.author=author;const ins=await fetch(sbBase()+'/rest/v1/videos',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify(body)});if(!ins.ok)return null;const row=(await ins.json())[0];return {id:row.id,src:sbBase()+'/storage/v1/object/public/spot-videos/'+path,author:author||''}}catch(e){return null}}
 function devId(){try{let d=localStorage.getItem('lekkebru:dev');if(!d){d='d'+Math.random().toString(36).slice(2,12)+Date.now().toString(36);localStorage.setItem('lekkebru:dev',d)}return d}catch(e){return 'anon'+Math.random().toString(36).slice(2,10)}}
-function calcComm(rows){const seen={},m={};rows.forEach(x=>{const k=x.spot_id+'|'+x.device;if(seen[k]||!x.scores)return;seen[k]=1;const c=m[x.spot_id]=m[x.spot_id]||{n:0,sum:{},cnt:{}};c.n++;Object.keys(x.scores).forEach(q=>{const v=x.scores[q];if(typeof v==='number'){c.sum[q]=(c.sum[q]||0)+v;c.cnt[q]=(c.cnt[q]||0)+1}})});Object.keys(m).forEach(id=>{const c=m[id];c.avg={};Object.keys(c.sum).forEach(q=>{c.avg[q]=c.sum[q]/c.cnt[q]});const v=Object.keys(c.avg).map(q=>c.avg[q]);c.all=v.length?v.reduce((a,b)=>a+b,0)/v.length:null});return m}
+function calcComm(rows){const seen={},m={};rows.forEach(x=>{const k=x.spot_id+'|'+x.device;if(seen[k]||!x.scores)return;seen[k]=1;const c=m[dbKey(x.spot_id)]=m[dbKey(x.spot_id)]||{n:0,sum:{},cnt:{}};c.n++;Object.keys(x.scores).forEach(q=>{const v=x.scores[q];if(typeof v==='number'){c.sum[q]=(c.sum[q]||0)+v;c.cnt[q]=(c.cnt[q]||0)+1}})});Object.keys(m).forEach(id=>{const c=m[id];c.avg={};Object.keys(c.sum).forEach(q=>{c.avg[q]=c.sum[q]/c.cnt[q]});const v=Object.keys(c.avg).map(q=>c.avg[q]);c.all=v.length?v.reduce((a,b)=>a+b,0)/v.length:null});return m}
 try{liveLocal=JSON.parse(localStorage.getItem('lekkebru:checkins')||'[]')}catch(e){liveLocal=[]}
 function saveLive(){try{const now=Date.now();liveLocal=liveLocal.filter(e=>now-e.at<TICKER_MS).slice(-50);localStorage.setItem('lekkebru:checkins',JSON.stringify(liveLocal))}catch(e){}}
 function ago(ms){const m=Math.floor((Date.now()-ms)/60000);if(m<1)return 'just now';if(m<60)return m+' min ago';return Math.floor(m/60)+' h ago'}
@@ -517,21 +517,24 @@ try{mine=JSON.parse(localStorage.getItem('lekkebru:mine')||'[]')}catch(e){mine=[
 function saveMine(){try{localStorage.setItem('lekkebru:mine',JSON.stringify(mine.slice(-300)))}catch(e){}}
 function saveReported(){try{localStorage.setItem('lekkebru:reported',JSON.stringify(reported.slice(-300)))}catch(e){}}
 function softRender(tries){tries=tries||0;const a=document.activeElement;if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||mapBusy){if(tries<25)setTimeout(()=>softRender(tries+1),600);return}render()}
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+function dbKey(v){v=String(v);return UUID_RE.test(v)?'db-'+v:v}
+function dbRaw(id){id=String(id);return id.indexOf('db-')===0?id.slice(3):id}
 async function loadShared(){
   if(!sbOn()||sbBusy)return;sbBusy=true;
   try{
     const q1=sbBase()+'/rest/v1/photos?select=id,spot_id,path,tags,author,created_at&hidden=eq.false&order=created_at.asc&limit=1000';
     let r=await fetch(q1,{headers:sbH()});
     if(!r.ok)r=await fetch(q1.replace('tags,author,','tags,'),{headers:sbH()});
-    if(r.ok){const rows=await r.json(),m={};rows.forEach(x=>{if(reported.indexOf(x.id)>-1)return;(m[x.spot_id]=m[x.spot_id]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-photos/'+x.path,tags:x.tags||[],author:x.author||'',at:x.created_at})});shared=m}
-    try{const rc=await fetch(sbBase()+'/rest/v1/checkins?select=id,spot_id,name,has_photo,created_at&created_at=gte.'+encodeURIComponent(new Date(Date.now()-TICKER_MS).toISOString())+'&order=created_at.desc&limit=100',{headers:sbH()});if(rc.ok){const rows=await rc.json();liveShared=rows.map(x=>({id:x.id,spot_id:x.spot_id,name:x.name,has_photo:!!x.has_photo,at:Date.parse(x.created_at)}))}}catch(e){}
+    if(r.ok){const rows=await r.json(),m={};rows.forEach(x=>{if(reported.indexOf(x.id)>-1)return;(m[dbKey(x.spot_id)]=m[dbKey(x.spot_id)]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-photos/'+x.path,tags:x.tags||[],author:x.author||'',at:x.created_at})});shared=m}
+    try{const rc=await fetch(sbBase()+'/rest/v1/checkins?select=id,spot_id,name,has_photo,created_at&created_at=gte.'+encodeURIComponent(new Date(Date.now()-TICKER_MS).toISOString())+'&order=created_at.desc&limit=100',{headers:sbH()});if(rc.ok){const rows=await rc.json();liveShared=rows.map(x=>({id:x.id,spot_id:dbKey(x.spot_id),name:x.name,has_photo:!!x.has_photo,at:Date.parse(x.created_at)}))}}catch(e){}
     try{const rs=await fetch(sbBase()+'/rest/v1/spots?select=id,name,type,area,lat,lng,ig,note,created_at&hidden=eq.false&order=created_at.asc&limit=2000',{headers:sbH()});if(rs.ok){state.spotsOk=true;syncSharedSpots(await rs.json())}}catch(e){}
-    try{const re=await fetch(sbBase()+'/rest/v1/spot_edits?select=spot_id,new_name,created_at&status=eq.approved&order=created_at.asc&limit=2000',{headers:sbH()});if(re.ok){const m={};(await re.json()).forEach(x=>{m[x.spot_id]=x.new_name});state.nameEdits=m}}catch(e){}
+    try{const re=await fetch(sbBase()+'/rest/v1/spot_edits?select=spot_id,new_name,created_at&status=eq.approved&order=created_at.asc&limit=2000',{headers:sbH()});if(re.ok){const m={};(await re.json()).forEach(x=>{m[dbKey(x.spot_id)]=x.new_name});state.nameEdits=m}}catch(e){}
     applyNameEdits();
     try{const rr=await fetch(sbBase()+'/rest/v1/ratings?select=spot_id,device,scores,created_at&hidden=eq.false&order=created_at.desc&limit=3000',{headers:sbH()});if(rr.ok)commRat=calcComm(await rr.json())}catch(e){}
-    try{const rv=await fetch(sbBase()+'/rest/v1/videos?select=id,spot_id,path,author,created_at&hidden=eq.false&order=created_at.asc&limit=500',{headers:sbH()});if(rv.ok){const rows=await rv.json(),m={};rows.forEach(x=>{(m[x.spot_id]=m[x.spot_id]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-videos/'+x.path,author:x.author||''})});sharedVid=m}}catch(e){}
+    try{const rv=await fetch(sbBase()+'/rest/v1/videos?select=id,spot_id,path,author,created_at&hidden=eq.false&order=created_at.asc&limit=500',{headers:sbH()});if(rv.ok){const rows=await rv.json(),m={};rows.forEach(x=>{(m[dbKey(x.spot_id)]=m[dbKey(x.spot_id)]||[]).push({id:x.id,src:sbBase()+'/storage/v1/object/public/spot-videos/'+x.path,author:x.author||''})});sharedVid=m}}catch(e){}
     const r2=await fetch(sbBase()+'/rest/v1/handles?select=spot_id,ig',{headers:sbH()});
-    if(r2.ok){const rows=await r2.json(),m={};rows.forEach(x=>{m[x.spot_id]=x.ig});sharedHnd=m}
+    if(r2.ok){const rows=await r2.json(),m={};rows.forEach(x=>{m[dbKey(x.spot_id)]=x.ig});sharedHnd=m}
   }catch(e){}
   try{await syncVendors()}catch(e){}
   sbBusy=false;afterLoad();softRender();
@@ -543,7 +546,7 @@ async function uploadShared(id,dataUrl,tags,author){
     const path=safe+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
     const up=await fetch(sbBase()+'/storage/v1/object/spot-photos/'+path,{method:'POST',headers:sbH({'Content-Type':'image/jpeg','x-upsert':'false'}),body:f});
     if(!up.ok)return null;
-    const body={spot_id:id,path,tags:tags||[]};if(author)body.author=author;
+    const body={spot_id:dbRaw(id),path,tags:tags||[]};if(author)body.author=author;
     const send=()=>fetch(sbBase()+'/rest/v1/photos',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify(body)});
     let ins=await send();
     if(!ins.ok&&author){delete body.author;ins=await send()}
@@ -554,15 +557,16 @@ async function uploadShared(id,dataUrl,tags,author){
 }
 async function shareHandle(id,ig){
   if(!sbOn())return false;
-  try{const r=await fetch(sbBase()+'/rest/v1/handles?on_conflict=spot_id',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'}),body:JSON.stringify({spot_id:id,ig})});if(r.ok){if(!sharedHnd[id])sharedHnd[id]=ig;return true}}catch(e){}
+  try{const r=await fetch(sbBase()+'/rest/v1/handles?on_conflict=spot_id',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'}),body:JSON.stringify({spot_id:dbRaw(id),ig})});if(r.ok){if(!sharedHnd[id])sharedHnd[id]=ig;return true}}catch(e){}
   return false;
 }
 const RENAME_ON=false;
 function myEdits(){try{return JSON.parse(localStorage.getItem('lekkebru:myedits')||'{}')}catch(e){return {}}}
 function applyNameEdits(){const E=Object.assign({},state.nameEdits||{},myEdits());SPOTS.forEach(sp=>{if(E[sp.id])sp.name=String(E[sp.id]).slice(0,60)})}
+let lastShareErr='';
 async function shareSpot(sp){
   if(!sbOn())return null;
-  try{const r=await fetch(sbBase()+'/rest/v1/spots',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({name:sp.name,type:sp.type,area:sp.area,lat:sp.lat,lng:sp.lng,ig:sp.ig||null,note:sp.note||null})});if(!r.ok)return null;const row=(await r.json())[0];return row&&row.id?row.id:null}catch(e){return null}
+  try{const r=await fetch(sbBase()+'/rest/v1/spots',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({name:sp.name,type:sp.type,area:sp.area,lat:sp.lat,lng:sp.lng,ig:sp.ig||null,note:sp.note||null})});if(!r.ok){lastShareErr='error '+r.status+': '+(await r.text()).slice(0,160);return null}lastShareErr='';const row=(await r.json())[0];return row&&row.id?row.id:null}catch(e){lastShareErr=String(e&&e.message||e).slice(0,160);return null}
 }
 function syncSharedSpots(rows){
   for(let i=SPOTS.length-1;i>=0;i--)if(SPOTS[i].shared)SPOTS.splice(i,1);
@@ -873,7 +877,7 @@ function aboutTab(s,r,v){
   return h;
 }
 function commHTML(id){const c=commRat[id];if(!c)return '';return `<div class="sec"><h3>What everyone thinks</h3><div style="font-size:12px;color:var(--muted);margin:2px 0 10px">Average from ${c.n} ${c.n===1?'person':'people'}</div>${CATS.filter(x=>c.avg[x[0]]!=null).map(x=>`<div style="margin-bottom:9px"><div class="rate-top" style="padding:0"><span>${x[1]}</span><span class="rate-val">${f1(c.avg[x[0]])}</span></div><div style="height:7px;border-radius:4px;background:var(--border);margin-top:4px;overflow:hidden"><div style="height:100%;width:${Math.max(3,c.avg[x[0]]*10)}%;background:var(--green);border-radius:4px"></div></div></div>`).join('')}</div>`}
-async function shareRating(id){const r=rec(id),sc={};CATS.forEach(c=>{if(typeof r.scores[c[0]]==='number')sc[c[0]]=r.scores[c[0]]});if(!Object.keys(sc).length){toast('Move a slider first, then share');return}try{const x=await fetch(sbBase()+'/rest/v1/ratings',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({spot_id:id,device:devId(),scores:sc})});if(x.ok){toast('Thanks! Your rating is shared');award('rate',id);sbBusy=false;loadShared()}else toast('Could not share yet. Ask Nardus to finish the ratings setup')}catch(e){toast('No connection. Try again')}}
+async function shareRating(id){const r=rec(id),sc={};CATS.forEach(c=>{if(typeof r.scores[c[0]]==='number')sc[c[0]]=r.scores[c[0]]});if(!Object.keys(sc).length){toast('Move a slider first, then share');return}try{const x=await fetch(sbBase()+'/rest/v1/ratings',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({spot_id:dbRaw(id),device:devId(),scores:sc})});if(x.ok){toast('Thanks! Your rating is shared');award('rate',id);sbBusy=false;loadShared()}else toast('Could not share yet. Ask Nardus to finish the ratings setup')}catch(e){toast('No connection. Try again')}}
 function ratingsTab(s,r){
   const o=overall(s.id),hasDemo=!!DEMO[s.id];
   let h=`<div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h3 style="margin:0">LekkeScore</h3><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">${hasDemo?'Demo scores for the test cart.':(commRat[s.id]?'The average of '+commRat[s.id].n+(commRat[s.id].n===1?' rating':' ratings')+' from LekkeBru visitors.':(o?'Your own rating so far. Tap Share my rating so others can see it.':'No ratings yet. Be the first to rate this spot.'))}</div></div><div style="text-align:right"><div class="big" id="ov">${o||'-'}</div><div id="ovb" style="margin-top:4px">${o?beans(o):''}</div></div></div></div>
@@ -1120,6 +1124,7 @@ async function submitAdd(){
     }
   }
   if(!sharedOk){
+    if(sbOn())toast('Saved on this phone, not shared yet ('+(lastShareErr||'no connection')+'). Tell Nardus.');
     if(a.photo)sp.photo=a.photo;
     SPOTS.push(sp);
     if(!saveSpots()){SPOTS.pop();state.adding=false;toast('Phone storage is full. Remove the photo and try again.');return}
@@ -1183,7 +1188,7 @@ async function postBought(){
   }
   const ev={id:'l-'+Date.now(),spot_id:sp.id,name:nm,has_photo:!!g.photo,at:Date.now()};
   let sharedEv=false;
-  if(sbOn()){try{const r=await fetch(sbBase()+'/rest/v1/checkins',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({spot_id:sp.id,name:nm,has_photo:!!g.photo})});if(r.ok){const row=(await r.json())[0];if(row&&row.id){ev.id=row.id;sharedEv=true}}}catch(e){}}
+  if(sbOn()){try{const r=await fetch(sbBase()+'/rest/v1/checkins',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({spot_id:dbRaw(sp.id),name:nm,has_photo:!!g.photo})});if(r.ok){const row=(await r.json())[0];if(row&&row.id){ev.id=row.id;sharedEv=true}}}catch(e){}}
   if(sharedEv)liveShared.unshift(ev);else{liveLocal.push(ev);saveLive()}
   award('bought',sp.id);if(g.photo)award('photo',sp.id);state.bshare={id:sp.id,name:nm,tags,photo:g.photo||null};state.tab='map';
   state.posting=false;state.page=null;state.detail=null;state.bg=null;selectSpot(sp.id);

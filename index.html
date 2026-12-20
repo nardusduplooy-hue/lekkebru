@@ -897,6 +897,7 @@ function detail(){
   h+=s.lat!=null?`<a class="dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11l18-8-8 18-2-8z"/></svg>Get directions</a>`:`<div class="twin"><button data-pinit="${s.id}" style="flex:1">No pin yet. Drop the pin</button></div>`;
   h+=`<div class="twin"><button class="${isSaved(s.id)?'on':''}" data-save="${s.id}">${isSaved(s.id)?'&#9829; Saved':'&#9825; Save'}</button><button data-share="${s.id}">Share</button></div>`;
   if(!s.owner&&RENAME_ON)h+=(state.rn&&state.rn.id===s.id)?`<div class="sec"><h3>Fix the name</h3><input class="in" data-rnval="1" value="${esc(state.rn.val)}" maxlength="60"/><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-rnsend="1" style="margin:0">Send</button><button class="btn alt" data-rncancel="1" style="margin:0">Cancel</button></div><div style="font-size:12px;color:var(--muted);margin-top:6px">You will see it straight away. Everyone else sees it once it is approved.</div></div>`:`<div style="text-align:center;padding:2px 20px 0"><button class="clr" data-rename="${s.id}">Wrong name? Suggest a fix</button></div>`;
+  h+=`<div class="sec"><h3>Share this spot</h3><div style="font-size:13px;color:var(--muted);line-height:1.4">Make a card with the photo, name and link, then post it to Instagram or Facebook. Tag the shop with its handle.</div><button class="btn alt" style="margin-top:8px" data-sharecard="${s.id}">Make a share card</button></div>`;
   h+=`<div class="been"><h3>Been here, bru?</h3><div class="two"><button data-tab="ratings" style="color:var(--green)">Rate a visit</button><label class="file" style="margin:0;background:var(--card);color:var(--green);border:1px solid var(--border)">Add a photo<input type="file" accept="image/*" capture="environment" data-upload="vphoto" data-spot="${s.id}"/></label></div><button class="btn full" style="background:var(--green);margin-top:10px;width:100%" data-bought="${s.id}">I just bought a coffee</button></div>`;
   h+=`<div class="seg"><button class="${state.dtab==='about'?'on':''}" data-tab="about">About</button><button class="${state.dtab==='ratings'?'on':''}" data-tab="ratings">Ratings</button></div>`;
   return h+(state.dtab==='ratings'?ratingsTab(s,r):aboutTab(s,r,v))+tabbar();
@@ -917,8 +918,31 @@ async function doFind(){const a=state.ad;if(!a)return;const q=(a.q||'').trim();
     res=j.map(x=>({lat:+x.lat,lng:+x.lon,name:x.name||'',label:(x.display_name||'').split(',').slice(0,4).join(','),area:(x.address&&(x.address.suburb||x.address.city_district||x.address.town||x.address.village||x.address.city))||''}))}catch(err){toast('Search did not work. Check your internet and try again')}
   if(!state.ad||state.ad.q!==a.q)return;
   a.sres=res.filter(r=>!a.lres.some(x=>x.lat!=null&&dist(x.lat,x.lng,r.lat,r.lng)<300));a.sbusy=false;renderKeep()}
+function wrapText(x,text,maxW){const words=String(text||'').split(/\s+/),lines=[];let cur='';words.forEach(w=>{const t=cur?cur+' '+w:w;if(x.measureText(t).width>maxW&&cur){lines.push(cur);cur=w}else cur=t});if(cur)lines.push(cur);return lines}
+async function shareCard(s){
+  if(!s){return}
+  toast('Making the card...');
+  const c=document.createElement('canvas');c.width=1080;c.height=1080;const x=c.getContext('2d');
+  x.fillStyle='#2F6B4F';x.fillRect(0,0,1080,1080);
+  const src=galleryItems(s).map(q=>q.src).find(Boolean);
+  if(src){try{const im=await new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=rej;i.src=src});const k=Math.max(1080/im.width,1080/im.height);const w=im.width*k,h=im.height*k;x.drawImage(im,(1080-w)/2,(1080-h)/2,w,h)}catch(e){}}
+  const g=x.createLinearGradient(0,360,0,1080);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,0.8)');x.fillStyle=g;x.fillRect(0,360,1080,720);
+  x.fillStyle='#fff';x.font='bold 64px sans-serif';x.fillText('LekkeBru',60,110);
+  const ig=igOf(s);
+  x.font='bold 88px sans-serif';let y=760;wrapText(x,s.name,960).slice(0,3).forEach(l=>{x.fillText(l,60,y);y+=100});
+  x.font='44px sans-serif';x.fillText((s.area||'')+(ig?'   @'+ig:''),60,y+20);
+  x.font='36px sans-serif';x.fillStyle='rgba(255,255,255,0.85)';x.fillText('Find it on LekkeBru',60,y+100);
+  x.fillText(spotLink(s),60,y+150);
+  const caption=s.name+(ig?' (@'+ig+')':'')+(s.area?' in '+s.area:'')+' on LekkeBru: '+spotLink(s);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  const safe=String(s.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'spot';
+  const file=new File([blob],safe+'-lekkebru.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:caption,title:'LekkeBru'})}catch(e){}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();a.remove();
+  copyText(caption,()=>toast('Card saved. Caption copied.'));
+}
 function spotLink(s){const base=SITE;if(String(s.id).indexOf('db-')===0)return base+'#spot='+encodeURIComponent(s.id);if(s.lat==null)return base;return base+'#s='+[s.name.replace(/~/g,'-'),s.type==='mobile'?'m':'f',s.area.replace(/~/g,'-'),s.lat.toFixed(5),s.lng.toFixed(5)].map(encodeURIComponent).join('~')}
-function notifyMsg(s){const ig=igOf(s);return `Hi${ig?' @'+ig:''}! I just added "${s.name}" to LekkeBru, a new app for finding great coffee around Strand, Gordon's Bay and Somerset West. You are on the map. Claim your listing for free to post your hours, today's specials and your menu: ${spotLink(s)}`}
+function notifyMsg(s){const ig=igOf(s);return `Hi${ig?' @'+ig:''}! I just added "${s.name}" to LekkeBru, a new app for finding great coffee near you. You are on the map. Claim your listing for free to post your hours, today's specials and your menu: ${spotLink(s)}`}
 function waNum(c){if(!c||c.kind!=='whatsapp')return '';let d=String(c.val||'').replace(/\D/g,'');if(d.startsWith('0'))d='27'+d.slice(1);return d.length>=10?d:''}
 function igHandle(c){if(!c||c.kind!=='instagram')return '';return String(c.val||'').trim().replace(/^.*instagram\.com\//,'').replace(/^@/,'').replace(/[\/\s?].*$/,'').replace(/[^A-Za-z0-9._]/g,'')}
 function copyText(txt,done){const fb=()=>{const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand('copy');done&&done()}catch(e){toast('Could not copy')}t.remove()};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(()=>done&&done()).catch(fb)}else fb()}
@@ -1217,7 +1241,7 @@ function openDetail(id,view,tab){state.detail=id;state.view=view||'customer';sta
 document.addEventListener('click',async e=>{
   if(state.qOpen&&!e.target.closest('.searchwrap'))closeSearch();
   if(e.target.closest('.wm')){const now=Date.now();wmTaps=wmTaps.filter(t=>now-t<4000);wmTaps.push(now);if(wmTaps.length>=5){wmTaps=[];askAdmin()}return}
-  const t=e.target.closest('[data-bwa],[data-bwano],[data-fclose],[data-rename],[data-rnsend],[data-rncancel],[data-fdone],[data-afind],[data-sspick],[data-apick],[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-ocheck],[data-opinsubmit],[data-spick],[data-schange],[data-nav],[data-save],[data-areapick],[data-install],[data-noinst],[data-chip],[data-share],[data-onav],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
+  const t=e.target.closest('[data-bwa],[data-sharecard],[data-bwano],[data-fclose],[data-rename],[data-rnsend],[data-rncancel],[data-fdone],[data-afind],[data-sspick],[data-apick],[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-ocheck],[data-opinsubmit],[data-spick],[data-schange],[data-nav],[data-save],[data-areapick],[data-install],[data-noinst],[data-chip],[data-share],[data-onav],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
   if(!t)return;
   const d=t.dataset,id=state.detail;
   if(d.nav){state.tab=d.nav;state.detail=null;state.page=null;window.scrollTo(0,0);render()}
@@ -1253,9 +1277,10 @@ document.addEventListener('click',async e=>{
   else if(d.savepin!==undefined){const sp=spot(state.pid),p=state.pn;if(p.lat==null){toast('Set the location first');return}sp.lat=p.lat;sp.lng=p.lng;pins[sp.id]={lat:p.lat,lng:p.lng};savePins();state.page=null;state.detail=null;selectSpot(sp.id);toast('Pinned. Thanks!')}
   else if(d.lock!==undefined){state.admin=false;try{localStorage.removeItem(AKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!spot(state.detail).pub&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!spot(state.sel).pub&&!canOwner(state.sel))state.sel=null;render();toast('Admin locked')}
   else if(d.savehandle){const v=String(state.hf||'').trim().replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');if(!v){toast('Type a handle first');return}hnd[d.savehandle]=hnd[d.savehandle]||{};hnd[d.savehandle].ig=v;saveHnd();state.hf='';render();toast('Handle saved');shareHandle(d.savehandle,v).then(ok=>{if(ok){hnd[d.savehandle].sent=true;saveHnd();render()}})}
-  else if(d.tagshare){const sp=spot(d.tagshare),tg=state.tags.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6),ig=igOf(sp);shareText((tg.length?'I tagged '+tg.join(', ')+' at ':'Look what I found: ')+sp.name+(ig?' (@'+ig+')':'')+' on LekkeBru, a new app for finding great coffee around Strand, Gordon\'s Bay and Somerset West. See it here: '+spotLink(sp))}
+  else if(d.sharecard!==undefined){shareCard(spot(d.sharecard))}
+  else if(d.tagshare){const sp=spot(d.tagshare),tg=state.tags.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6),ig=igOf(sp);shareText((tg.length?'I tagged '+tg.join(', ')+' at ':'Look what I found: ')+sp.name+(ig?' (@'+ig+')':'')+' on LekkeBru, a new app for finding great coffee near you. See it here: '+spotLink(sp))}
   else if(d.rmvph!==undefined){const arr=vph[id]||[];arr.splice(parseInt(d.rmvph,10),1);saveVph();state.mainIdx=0;render()}
-  else if(d.invite!==undefined){shareText('Hey! I am using LekkeBru to find lekker coffee around Strand, Gordon\'s Bay and Somerset West, and to add the carts and shops I find. Join me: '+SITE)}
+  else if(d.invite!==undefined){shareText('Hey! I am using LekkeBru to find lekker coffee near you, and to add the carts and shops I find. Join me: '+SITE)}
   else if(d.open){openDetail(d.open,'customer','about')}
   else if(d.rate){openDetail(d.rate,'customer','ratings')}
   else if(d.tab){state.dtab=d.tab;render()}
@@ -1273,11 +1298,11 @@ document.addEventListener('click',async e=>{
   else if(d.fdone!==undefined){try{localStorage.setItem('lekkebru:fdone','1')}catch(e){}}
   else if(d.bwano!==undefined){state.bshare=null;render()}
   else if(d.bwa!==undefined){const b=state.bshare;if(!b)return;const sp=spot(b.id),ig=igOf(sp);
-    const msg='\u2615 '+b.name+' just bought a coffee at '+sp.name+(ig?' (@'+ig+')':'')+(b.tags.length?' with '+b.tags.join(', '):'')+'. Found on LekkeBru, the app for lekker coffee around Strand, Gordon\'s Bay and Somerset West: '+spotLink(sp);
+    const msg='\u2615 '+b.name+' just bought a coffee at '+sp.name+(ig?' (@'+ig+')':'')+(b.tags.length?' with '+b.tags.join(', '):'')+'. Found on LekkeBru, the app for lekker coffee near you: '+spotLink(sp);
     let done=false;
     try{if(b.photo&&navigator.canShare){const bl=await (await fetch(b.photo)).blob();const f=new File([bl],'coffee.jpg',{type:bl.type||'image/jpeg'});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:msg});done=true}}}catch(e){if(e&&e.name==='AbortError')done=true}
     if(!done)shareText(msg);state.bshare=null;render()}
-  else if(d.jpshare!==undefined){const j=state.jp;if(!j)return;const sp=spot(j.id),ig=igOf(sp);shareText((j.tags.length?'I tagged '+j.tags.join(', ')+' at ':'Look what I found: ')+sp.name+(ig?' (@'+ig+')':'')+' on LekkeBru, a new app for finding great coffee around Strand, Gordon\'s Bay and Somerset West. See it here: '+spotLink(sp))}
+  else if(d.jpshare!==undefined){const j=state.jp;if(!j)return;const sp=spot(j.id),ig=igOf(sp);shareText((j.tags.length?'I tagged '+j.tags.join(', ')+' at ':'Look what I found: ')+sp.name+(ig?' (@'+ig+')':'')+' on LekkeBru, a new app for finding great coffee near you. See it here: '+spotLink(sp))}
   else if(d.report){reportPhoto(d.report)}
   else if(d.bought){let nm='';try{nm=localStorage.getItem('lekkebru:name')||''}catch(e){}state.bg={pid:d.bought,name:nm,photo:null,tags:''};state.page='bought';window.scrollTo(0,0);render()}
   else if(d.bnrm!==undefined){state.bg.photo=null;render()}

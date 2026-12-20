@@ -957,7 +957,7 @@ function topBar(label){return `<div class="top"><button class="back" data-back="
 function addView(){
   const a=state.ad;
   const opts=[...new Set(areas().concat(['Somerset West','Sea Point','Green Point','Mouille Point']))];
-  let h=topBar('Cancel')+`<div class="hero"><h1>Add a cart<br><em>or shop</em></h1><p>Search for the place, or tap the map. A photo is optional.</p></div>`;
+  let h=topBar('Cancel')+`<div class="hero"><h1>Add a cart<br><em>or shop</em></h1><p>Tap the spot on the map, then give it a name. Everything else is optional.</p></div>`;
   if(a.dup&&a.dup.length)h+=`<div class="sp"><div class="eb">Possible duplicate</div><div class="ds" style="margin:6px 0">Already on the map nearby: <b>${a.dup.map(esc).join(', ')}</b>. Is it the same place?</div><button class="btn" data-adddup="1">It is different, add anyway</button> <button class="btn alt" data-back="1">Cancel</button></div>`;
   h+=`<div class="sec"><h3>Where is it?</h3>
     <label style="margin-top:0">Find the place</label><input class="in" data-af="q" value="${esc(a.q||'')}" placeholder="Name or address, or paste a Google Maps location" autocomplete="off"/>
@@ -974,10 +974,12 @@ function addView(){
   </div>
   <div class="sec"><h3>The place</h3>
     <label style="margin-top:0">Name</label><input class="in" data-af="name" value="${esc(a.name)}" placeholder="e.g. Sunrise Coffee Cart"/>
+    <details class="more" ${!a.area?'open':''} style="margin-top:12px"><summary style="font-size:14px;color:var(--green);font-weight:500;cursor:pointer">More details (optional)</summary>
     <label>What is it?</label><div class="roasts"><button class="rb${a.type==='fixed'?' on':''}" data-atype="fixed">Shop or cafe</button><button class="rb${a.type==='mobile'?' on':''}" data-atype="mobile">Cart, trailer or kiosk</button></div>
     <label>Town or city</label><input class="in" list="areas-dl" data-af="area" value="${esc(a.area)}" placeholder="e.g. Alicante, Brooklyn, Strand" autocomplete="off"/><datalist id="areas-dl">${areas().map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
     <div style="font-size:12px;color:var(--muted);margin-top:4px">${a.lat!=null&&!a.area?'We could not match a nearby area, so type the town or city.':'Pick one from the list or type a new town or city.'}</div>
     <label>Their Instagram (optional, so people can tag them)</label><input class="in" data-af="ig" value="${esc(a.ig)}" placeholder="@theirhandle"/>
+    </details>
   </div>
   <div class="sec"><h3>How can we reach them? (optional)</h3>
     <div style="font-size:13px;color:var(--muted);line-height:1.4">Only used to tell them they have been added. Never shown to the public.</div>

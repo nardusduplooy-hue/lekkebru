@@ -326,14 +326,15 @@ function galleryItems(s){
   if(v&&v.photos.length)base=v.photos.map(x=>({src:x}));
   else if(s.pics&&s.pics.length)base=s.pics.map(x=>({src:x}));
   else if(s.photo)base=[{src:s.photo}];
-  else if((s.owner&&!s.pub)||(!s.owner&&!s.user&&s.src!=='web'))base=[{src:`photos/${s.id}.jpg`}];
+  else if((s.owner&&!s.pub)||(!s.owner&&!s.user&&s.src!=='web'&&s.src!=='osm'))base=[{src:`photos/${s.id}.jpg`}];
   const sh=(shared[s.id]||[]).map(q=>({src:q.src,vis:true,shared:true,id:q.id,tags:q.tags||[],author:q.author||''}));
   const vp=(vph[s.id]||[]).map((q,i)=>({src:q.src,vis:true,tags:q.tags||[],i}));
   return base.concat(sh).concat(vp);
 }
 function coverSrc(s){const it=galleryItems(s);return it.length?it[0].src:null}
 function igOf(s){const h=hnd[s.id]||{};return String(s.ig||sharedHnd[s.id]||h.ig||'').replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'')}
-function img(s,cls){const src=coverSrc(s);if(!src)return `<div class="${cls} ph">${logo()}</div>`;return `<img class="${cls}" src="${src}" alt="" style="object-position:${s.owner?'38% 35%':'center'}" onerror="this.style.visibility='hidden'"/>`}
+function img(s,cls){const src=coverSrc(s);if(!src)return `<div class="${cls} ph">${logo()}</div>`;return `<img class="${cls}" src="${src}" alt="" style="object-position:${s.owner?'38% 35%':'center'}" onerror="phImg(this)"/>`}
+function phImg(el){const d=document.createElement('div');d.className=el.className+' ph';d.innerHTML=logo();el.replaceWith(d)}
 const SITE='https://lekkebru.com/';
 let state={tab:'explore',filter:'all',area:'',sel:null,detail:null,view:'customer',dtab:'about',draft:{},mainIdx:0,page:null,pid:null,ad:null,cl:null,pn:null,justAdded:false,claimDone:false,tags:'',hf:'',jp:null,jptags:'',oc:'',q:'',qOpen:false,geoView:null,geoFitted:false,geoBusy:false,rg:null,owned:(()=>{try{const a=JSON.parse(localStorage.getItem('lekkebru:owned')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})(),admin:(()=>{try{return localStorage.getItem('lekkebru:admin')==='1'}catch(e){return false}})()};
 function initDraft(id){const s=spot(id);const sp=s&&s.owner?vend(id).special:null;state.draft={stitle:sp?sp.title:'',sdesc:sp?sp.desc:'',sprice:sp?sp.price:'',suntil:sp?sp.until:'',iname:'',iprice:''}}
@@ -377,17 +378,19 @@ function initLocation(){
     navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate(false);else if(r.state==='denied')ipFallback(false);else if(r.state==='prompt')askable()}).catch(askable);
   }else askable();
 }
-function fold(t){return String(t||'').toLowerCase().replace(/[\u2019']/g,'')}
+function fold(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[\u2019']/g,'')}
+function closeNames(f){const w=f.split(/[^a-z0-9@]+/).filter(x=>x.length>1);if(!w.length)return [];const need=Math.max(1,Math.ceil(w.length*0.6));return vis().map(x=>{const n=fold(x.name).split(/[^a-z0-9]+/);return {x,k:w.filter(q=>n.some(m=>m===q||(q.length>3&&m.indexOf(q)===0))).length}}).filter(o=>o.k>=need).sort((a,b)=>b.k-a.k||(state.me&&a.x.lat!=null&&b.x.lat!=null?dist(state.me.lat,state.me.lng,a.x.lat,a.x.lng)-dist(state.me.lat,state.me.lng,b.x.lat,b.x.lng):0)).slice(0,6).map(o=>o.x)}
 function searchBox(){return `<div class="searchwrap"><div class="sbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input data-sq="1" value="${esc(state.q)}" placeholder="Search a town, city or coffee spot" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search"/><button class="sx" id="sqx" data-sqclear="1" aria-label="Clear search" style="display:${state.q?'block':'none'}">&times;</button></div><div class="sres" id="sres">${state.qOpen?searchResults(state.q):''}</div></div>`}
 function searchResults(q){
   const raw=String(q||'').trim(),f=fold(raw);
   let towns=areas().map(a=>({a,n:vis().filter(x=>x.area===a).length,d:state.me?areaDistance(a,state.me.lat,state.me.lng):Infinity})).filter(t=>t.n>0);
   if(f)towns=towns.filter(t=>fold(t.a).indexOf(f)>-1);
   towns.sort((x,y)=>state.me?(x.d===y.d?0:x.d-y.d):x.a.localeCompare(y.a));
-  const spots=f.length>=2?vis().filter(x=>fold(x.name).indexOf(f)>-1||fold(igOf(x)).indexOf(f.replace(/^@/,''))>-1).slice(0,6):[];
+  let guess=false;let spots=f.length>=2?vis().filter(x=>fold(x.name).indexOf(f)>-1||fold(igOf(x)).indexOf(f.replace(/^@/,''))>-1).slice(0,6):[];
+  if(f.length>=3&&!towns.length&&!spots.length){spots=closeNames(f);guess=spots.length>0}
   let h='';
   if(towns.length)h+=`<div class="sh">${f?'Towns and cities':'All towns and cities'}</div>`+towns.map(t=>`<button class="sr" data-sarea="${esc(t.a)}"><span>${esc(t.a)}</span><small>${t.n} spot${t.n>1?'s':''}${isFinite(t.d)?' &middot; '+(t.d<1?'under 1 km':Math.round(t.d)+' km')+' away':''}</small></button>`).join('');
-  if(spots.length)h+=`<div class="sh">Coffee spots</div>`+spots.map(x=>`<button class="sr" data-sspick="${x.id}"><span>${esc(x.name)}</span><small>${esc(x.area)}${state.me&&x.lat!=null?' &middot; '+kmText(x):''}</small></button>`).join('');
+  if(spots.length)h+=`<div class="sh">${guess?'Did you mean':'Coffee spots'}</div>`+spots.map(x=>`<button class="sr" data-sspick="${x.id}"><span>${esc(x.name)}</span><small>${esc(x.area)}${state.me&&x.lat!=null?' &middot; '+kmText(x):''}</small></button>`).join('');
   if(!towns.length&&!spots.length&&f.length>=2){
     h+=`<div style="padding:12px 14px;font-size:13px;color:var(--muted);line-height:1.45">${state.geoBusy?'Searching the map...':`Nothing on LekkeBru matches &ldquo;${esc(raw)}&rdquo; yet.`}</div>`;
     if(!state.geoBusy)h+=`<button class="sr" data-sgeo="1" style="color:var(--green);font-weight:500"><span>Look for &ldquo;${esc(raw)}&rdquo; on the map</span></button><button class="sr" data-sadd="1"><span>Add the first spot in &ldquo;${esc(titleCase(raw))}&rdquo;</span></button>`;
@@ -539,21 +542,23 @@ async function loadShared(){
   try{await syncVendors()}catch(e){}
   sbBusy=false;afterLoad();softRender();
 }
+let lastPhotoErr='';
 async function uploadShared(id,dataUrl,tags,author){
+  if(isLocalId(id)){lastPhotoErr='the spot is not shared yet';return null}
   try{
     const f=dataUrlToFile(dataUrl,'p.jpg');
     const safe=String(id).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,60);
     const path=safe+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
     const up=await fetch(sbBase()+'/storage/v1/object/spot-photos/'+path,{method:'POST',headers:sbH({'Content-Type':'image/jpeg','x-upsert':'false'}),body:f});
-    if(!up.ok)return null;
+    if(!up.ok){lastPhotoErr='photo error '+up.status+': '+(await up.text()).slice(0,120);return null}
     const body={spot_id:dbRaw(id),path,tags:tags||[]};if(author)body.author=author;
     const send=()=>fetch(sbBase()+'/rest/v1/photos',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify(body)});
     let ins=await send();
     if(!ins.ok&&author){delete body.author;ins=await send()}
-    if(!ins.ok)return null;
-    const row=(await ins.json())[0];
+    if(!ins.ok){lastPhotoErr='photo error '+ins.status+': '+(await ins.text()).slice(0,120);return null}
+    lastPhotoErr='';const row=(await ins.json())[0];
     return {id:row.id,src:sbBase()+'/storage/v1/object/public/spot-photos/'+path,tags:row.tags||tags||[],author:row.author||author||'',at:row.created_at};
-  }catch(e){return null}
+  }catch(e){lastPhotoErr='no connection';return null}
 }
 async function shareHandle(id,ig){
   if(!sbOn())return false;
@@ -568,14 +573,74 @@ function newUuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID(
 async function shareSpot(sp){
   if(!sbOn())return null;
   const nid=newUuid();
-  try{const r=await fetch(sbBase()+'/rest/v1/spots',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({id:nid,name:sp.name,type:sp.type,area:sp.area,lat:sp.lat,lng:sp.lng,ig:sp.ig||null,note:sp.note||null})});if(!r.ok){lastShareErr='error '+r.status+': '+(await r.text()).slice(0,160);return null}lastShareErr='';return nid}catch(e){lastShareErr=String(e&&e.message||e).slice(0,160);return null}
+  try{const r=await fetch(sbBase()+'/rest/v1/spots',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({id:nid,name:String(sp.name).slice(0,60),type:sp.type,area:String(sp.area||'').slice(0,40)||'Unknown',lat:sp.lat,lng:sp.lng,ig:/^[A-Za-z0-9._]{1,30}$/.test(sp.ig||'')?sp.ig:null,note:sp.note?String(sp.note).slice(0,300):null})});if(!r.ok){lastShareErr='error '+r.status+': '+(await r.text()).slice(0,160);return null}lastShareErr='';return nid}catch(e){lastShareErr=String(e&&e.message||e).slice(0,160);return null}
 }
+function isLocalId(id){return String(id).indexOf('u-')===0}
+let relinks=[],addedHere=[];
+try{relinks=JSON.parse(localStorage.getItem('lekkebru:relink')||'[]')}catch(e){relinks=[]}
+try{addedHere=JSON.parse(localStorage.getItem('lekkebru:added')||'[]')}catch(e){addedHere=[]}
+function saveRelinks(){try{localStorage.setItem('lekkebru:relink',JSON.stringify(relinks))}catch(e){}}
+function markAdded(id){if(addedHere.indexOf(id)<0)addedHere.push(id);try{localStorage.setItem('lekkebru:added',JSON.stringify(addedHere.slice(-200)))}catch(e){}}
+function addedByMe(id){return addedHere.indexOf(id)>-1||SPOTS.some(x=>x.id===id&&x.user&&!x.shared&&!x.imported)}
+function sameSpot(a,b){return normName(a.name)===normName(b.name)&&dist(a.lat,a.lng,b.lat,b.lng)<150}
+// A spot that lived only on this phone now has a shared id: carry everything that belongs to it across.
+function moveSpot(sp,nid){
+  const old=sp.id;if(old===nid)return;
+  if(sp.photo){(vph[old]=vph[old]||[]).unshift({src:sp.photo,tags:[],at:sp.addedAt||Date.now()});sp.photo=null}
+  if(vph[old]){vph[nid]=(vph[nid]||[]).concat(vph[old]);delete vph[old]}
+  if(hnd[old]){if(!hnd[nid])hnd[nid]=hnd[old];delete hnd[old]}
+  if(cts[old]){if(!cts[nid])cts[nid]=cts[old];delete cts[old]}
+  if(db[old]){if(!db[nid]||!Object.keys(db[nid].scores||{}).length)db[nid]=db[old];delete db[old]}
+  if(saved.indexOf(old)>-1){saved=saved.filter(x=>x!==old&&x!==nid).concat(nid);try{localStorage.setItem('lekkebru:saved',JSON.stringify(saved))}catch(e){}}
+  Object.keys(bc.log||{}).forEach(k=>{if(k.split(':')[1]===old){bc.log[k.replace(old,nid)]=bc.log[k];delete bc.log[k]}});
+  liveLocal.forEach(e=>{if(e.spot_id===old)e.spot_id=nid});
+  if(!sp.imported)markAdded(nid);
+  ['detail','sel','pid','mapFocus'].forEach(k=>{if(state[k]===old)state[k]=nid});
+  if(state.bg&&state.bg.pid===old)state.bg.pid=nid;
+  ['jp','bshare'].forEach(k=>{if(state[k]&&state[k].id===old)state[k].id=nid});
+  if(state.rg&&state.rg.pid===old)state.rg.pid=nid;
+  relinks.push({from:old,to:nid});
+  const k=SPOTS.indexOf(sp);if(k>-1)SPOTS.splice(k,1);
+  saveRelinks();saveSpots();saveVph();saveHnd();saveCts();saveBC();saveLive();save();
+}
+// Photos and ratings sent earlier under the phone-only id: point them at the shared spot.
+async function runRelinks(){
+  for(const l of relinks.slice()){
+    try{
+      const get=async p=>{const r=await fetch(sbBase()+'/rest/v1/'+p,{headers:sbH()});if(!r.ok)throw new Error('get '+r.status);return r.json()};
+      const post=async(t,b)=>{const r=await fetch(sbBase()+'/rest/v1/'+t,{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify(b)});if(!r.ok)throw new Error('post '+r.status)};
+      const f=encodeURIComponent(l.from),t=encodeURIComponent(dbRaw(l.to));
+      const ph=await get('photos?select=path,tags,author&hidden=eq.false&spot_id=eq.'+f+'&order=created_at.asc');
+      if(ph.length){const have=(await get('photos?select=path&spot_id=eq.'+t)).map(x=>x.path);
+        for(const p of ph)if(have.indexOf(p.path)<0){const b={spot_id:dbRaw(l.to),path:p.path,tags:p.tags||[]};if(p.author)b.author=p.author;await post('photos',b)}}
+      const dv=encodeURIComponent(devId());
+      const ra=await get('ratings?select=scores&spot_id=eq.'+f+'&device=eq.'+dv+'&order=created_at.desc&limit=1');
+      if(ra.length&&!(await get('ratings?select=spot_id&spot_id=eq.'+t+'&device=eq.'+dv+'&limit=1')).length)await post('ratings',{spot_id:dbRaw(l.to),device:devId(),scores:ra[0].scores});
+      relinks=relinks.filter(x=>x!==l);saveRelinks();
+    }catch(e){}
+  }
+}
+const sharing={};
+// Returns the shared id for a spot, sharing it first if it only exists on this phone. Falls back to the phone id.
+function ensureShared(id){
+  const sp=spot(id);
+  if(!isLocalId(id)||!sp||sp.lat==null||!sbOn())return Promise.resolve(id);
+  if(!sharing[id])sharing[id]=(async()=>{
+    let hit=SPOTS.find(y=>y.shared&&sameSpot(y,sp));
+    if(!hit){const did=await shareSpot(sp);if(!did)return id;
+      hit=SPOTS.find(y=>y.id==='db-'+did);
+      if(!hit){hit={id:'db-'+did,name:sp.name,type:sp.type,area:sp.area,lat:sp.lat,lng:sp.lng,ig:sp.ig||'',note:sp.note||'',user:true,shared:true,fresh:Date.now()};SPOTS.push(hit)}}
+    moveSpot(sp,hit.id);return hit.id})().finally(()=>{delete sharing[id]});
+  return sharing[id];
+}
+function waiting(){return {spots:SPOTS.filter(x=>x.user&&!x.shared&&!x.imported).length,photos:Object.keys(vph).reduce((n,k)=>n+(vph[k]||[]).length,0)+SPOTS.filter(x=>x.user&&!x.shared&&x.photo).length}}
+function waitingCard(){const w=waiting();if(!sbOn()||!(w.spots+w.photos))return '';const why=(w.spots&&lastShareErr)||lastPhotoErr;
+  return `<div class="prev2" style="margin:12px 20px 0;background:var(--amber-l);border-color:#FAC775"><div style="font-weight:500">Waiting to be shared</div><div class="blurb" style="margin-top:4px">${[w.spots?w.spots+(w.spots>1?' spots':' spot'):'',w.photos?w.photos+(w.photos>1?' photos':' photo'):''].filter(Boolean).join(' and ')} saved on this phone. Keep the app installed until ${w.spots+w.photos>1?'they are':'it is'} shared.${why?'<br><small>Last try: '+esc(why)+'</small>':''}</div><button class="btn" data-retrysync="1">Share now</button></div>`}
 function syncSharedSpots(rows){
-  for(let i=SPOTS.length-1;i>=0;i--)if(SPOTS[i].shared)SPOTS.splice(i,1);
+  const ids={};rows.forEach(r=>{ids['db-'+r.id]=1});
+  for(let i=SPOTS.length-1;i>=0;i--){const x=SPOTS[i];if(x.shared&&!(x.fresh&&Date.now()-x.fresh<120000&&!ids[x.id]))SPOTS.splice(i,1)}
   rows.forEach(r=>{const lat=+r.lat,lng=+r.lng;if(!isFinite(lat)||!isFinite(lng))return;SPOTS.push({id:'db-'+r.id,name:String(r.name||'').slice(0,60),type:r.type==='mobile'?'mobile':'fixed',area:String(r.area||'').slice(0,40),lat,lng,ig:r.ig||'',note:r.note||'',user:true,shared:true})});
-  let dropped=false;
-  for(let i=SPOTS.length-1;i>=0;i--){const x=SPOTS[i];if(!x.user||x.shared||x.lat==null)continue;if(SPOTS.some(y=>y.shared&&y.name.toLowerCase()===x.name.toLowerCase()&&dist(x.lat,x.lng,y.lat,y.lng)<150)){SPOTS.splice(i,1);dropped=true}}
-  if(dropped)saveSpots();
+  SPOTS.filter(x=>x.user&&!x.shared&&x.lat!=null&&!sharing[x.id]).forEach(x=>{const y=SPOTS.find(y=>y.shared&&sameSpot(x,y));if(y)moveSpot(x,y.id)});
 }
 function afterLoad(){
   if(!state.firstLoaded){
@@ -593,32 +658,22 @@ async function reportPhoto(pid){
 }
 let syncing=false;
 async function syncLocal(){
-  if(!sbOn()||syncing)return;syncing=true;let n=0,h=0,mv=0;
+  if(!sbOn()||syncing||!state.spotsOk)return;syncing=true;let n=0,h=0,mv=0;const rl=relinks.length;
   try{
-    for(const sp of SPOTS.filter(x=>x.user&&!x.shared&&!x.imported&&x.lat!=null)){
-      const did=await shareSpot(sp);if(!did)continue;
-      const nid='db-'+did,old=sp.id;
-      if(vph[old]){vph[nid]=(vph[nid]||[]).concat(vph[old]);delete vph[old]}
-      if(hnd[old]){hnd[nid]=hnd[old];delete hnd[old]}
-      if(cts[old]){cts[nid]=cts[old];delete cts[old]}
-      if(sp.photo){vph[nid]=vph[nid]||[];vph[nid].push({src:sp.photo,tags:[],at:Date.now()})}
-      const k=SPOTS.indexOf(sp);if(k>-1)SPOTS.splice(k,1);
-      mv++;
+    for(const sp of SPOTS.filter(x=>x.user&&!x.shared&&x.lat!=null&&(!x.imported||(vph[x.id]&&vph[x.id].length)))){
+      if(!isLocalId(await ensureShared(sp.id)))mv++;
     }
-    if(mv){saveSpots();saveVph();saveHnd();saveCts()}
     for(const id of Object.keys(vph)){
-      if(String(id).indexOf('u-')===0)continue;
-      const keep=[];
-      for(const q of (vph[id]||[])){const row=await uploadShared(id,q.src,q.tags);if(row){(shared[id]=shared[id]||[]).push(row);mine.push(row.id);n++}else keep.push(q)}
-      vph[id]=keep;
+      if(isLocalId(id))continue;
+      for(const q of (vph[id]||[]).slice()){const row=await uploadShared(id,q.src,q.tags);if(!row)continue;(shared[id]=shared[id]||[]).push(row);mine.push(row.id);n++;vph[id]=(vph[id]||[]).filter(x=>x!==q);saveVph();saveMine()}
     }
-    saveVph();saveMine();
-    for(const id of Object.keys(hnd)){const ig=hnd[id]&&hnd[id].ig;if(ig&&!hnd[id].sent&&String(id).indexOf('u-')!==0){if(await shareHandle(id,ig)){hnd[id].sent=true;h++}}}
+    for(const id of Object.keys(hnd)){const ig=hnd[id]&&hnd[id].ig;if(ig&&!hnd[id].sent&&!isLocalId(id)){if(await shareHandle(id,ig)){hnd[id].sent=true;h++}}}
     saveHnd();
+    await runRelinks();
   }catch(e){}
   syncing=false;
-  if(mv)setTimeout(loadShared,400);
-  if(n||h||mv){render();toast([mv?mv+' spot'+(mv>1?'s':''):'',n?n+' photo'+(n>1?'s':''):'',h?h+' handle'+(h>1?'s':''):''].filter(Boolean).join(', ')+' shared with everyone')}
+  if(mv||rl||relinks.length!==rl)setTimeout(loadShared,400);
+  if(n||h||mv){softRender();toast([mv?mv+' spot'+(mv>1?'s':''):'',n?n+' photo'+(n>1?'s':''):'',h?h+' handle'+(h>1?'s':''):''].filter(Boolean).join(', ')+' shared with everyone')}
 }
 function dataUrlToFile(u,name){const parts=String(u).split(',');const mime=(parts[0].match(/:(.*?);/)||[])[1]||'image/jpeg';const bin=atob(parts[1]||'');const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new File([arr],name,{type:mime})}
 function sendContrib(onlyId){
@@ -707,7 +762,7 @@ function followCard(){return `<div style="margin:12px 20px 0;background:var(--ca
 function fNudge(){if(fdone())return '';return `<div style="margin:12px 20px 0;background:var(--green-l);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:13px;color:var(--green-d);font-weight:600;line-height:1.35">Follow us for new spots and free-coffee news</span><span style="display:flex;gap:8px">${fIcons()}</span><button class="clr" data-fclose="1" aria-label="Close" style="font-size:18px;padding:4px 6px">&times;</button></div>`}
 function moreView(){
   const mine=SPOTS.filter(x=>x.owner&&canOwner(x.id));
-  let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">More</h1></div>`+beanCard()+followCard();
+  let h=appHeader()+`<div class="hero" style="padding:12px 20px 0"><h1 style="font-size:24px">More</h1></div>`+waitingCard()+beanCard()+followCard();
   h+=`<button class="morerow" data-addspot="1"><span>Add a cart or shop<small>Snap a photo and the pin drops itself</small></span><span>&rsaquo;</span></button>
   <button class="morerow" data-nav="saved"><span>Saved spots<small>${saved.length?saved.length+' kept for later':'Tap the heart on a spot to keep it'}</small></span><span>&rsaquo;</span></button>
   <button class="morerow" data-invite="1"><span>Invite friends<small>Send LekkeBru on WhatsApp</small></span><span>&rsaquo;</span></button>
@@ -876,12 +931,12 @@ function aboutTab(s,r,v){
   }
   h+=addPhotoCard(s);
   h+=`<div class="sec"><h3>Opening hours</h3><div style="font-size:14px;color:var(--muted)">Not added yet.</div></div>`;
-  if(!s.owner)h+=`<div class="sec"><h3>Is this your place?</h3><div style="font-size:14px;color:var(--muted);line-height:1.4">Owners claim their spot for free to add hours, specials, a menu and photos.</div><button class="btn" data-claim="${s.id}">Claim this spot</button> <button class="btn alt" data-notify="${s.id}">Tell them they are on LekkeBru</button></div>`;
+  if(!s.owner)h+=`<div class="sec"><h3>Is this your place?</h3><div style="font-size:14px;color:var(--muted);line-height:1.4">Owners claim their spot for free to add hours, specials, a menu and photos.</div><button class="btn" data-claim="${s.id}">Claim this spot</button>${addedByMe(s.id)?` <button class="btn alt" data-notify="${s.id}">Tell them they are on LekkeBru</button>`:''}</div>`;
   h+=`<div class="note">Want to know how others rate it? Open the Ratings tab.</div><div style="height:40px"></div>`;
   return h;
 }
 function commHTML(id){const c=commRat[id];if(!c)return '';return `<div class="sec"><h3>What everyone thinks</h3><div style="font-size:12px;color:var(--muted);margin:2px 0 10px">Average from ${c.n} ${c.n===1?'person':'people'}</div>${CATS.filter(x=>c.avg[x[0]]!=null).map(x=>`<div style="margin-bottom:9px"><div class="rate-top" style="padding:0"><span>${x[1]}</span><span class="rate-val">${f1(c.avg[x[0]])}</span></div><div style="height:7px;border-radius:4px;background:var(--border);margin-top:4px;overflow:hidden"><div style="height:100%;width:${Math.max(3,c.avg[x[0]]*10)}%;background:var(--green);border-radius:4px"></div></div></div>`).join('')}</div>`}
-async function shareRating(id){const r=rec(id),sc={};CATS.forEach(c=>{if(typeof r.scores[c[0]]==='number')sc[c[0]]=r.scores[c[0]]});if(!Object.keys(sc).length){toast('Move a slider first, then share');return}try{const x=await fetch(sbBase()+'/rest/v1/ratings',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({spot_id:dbRaw(id),device:devId(),scores:sc})});if(x.ok){toast('Thanks! Your rating is shared');award('rate',id);sbBusy=false;loadShared()}else toast('Could not share yet. Ask Nardus to finish the ratings setup')}catch(e){toast('No connection. Try again')}}
+async function shareRating(id){id=await ensureShared(id);if(isLocalId(id)){toast('This spot is not shared yet, so your rating is kept on this phone. Try again when you have signal.');return}const r=rec(id),sc={};CATS.forEach(c=>{if(typeof r.scores[c[0]]==='number')sc[c[0]]=r.scores[c[0]]});if(!Object.keys(sc).length){toast('Move a slider first, then share');return}try{const x=await fetch(sbBase()+'/rest/v1/ratings',{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify({spot_id:dbRaw(id),device:devId(),scores:sc})});if(x.ok){toast('Thanks! Your rating is shared');award('rate',id);sbBusy=false;loadShared()}else toast('Could not share yet. Ask Nardus to finish the ratings setup')}catch(e){toast('No connection. Try again')}}
 function ratingsTab(s,r){
   const o=overall(s.id),hasDemo=!!DEMO[s.id];
   let h=`<div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h3 style="margin:0">LekkeScore</h3><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4">${hasDemo?'Demo scores for the test cart.':(commRat[s.id]?'The average of '+commRat[s.id].n+(commRat[s.id].n===1?' rating':' ratings')+' from LekkeBru visitors.':(o?'Your own rating so far. Tap Share my rating so others can see it.':'No ratings yet. Be the first to rate this spot.'))}</div></div><div style="text-align:right"><div class="big" id="ov">${o||'-'}</div><div id="ovb" style="margin-top:4px">${o?beans(o):''}</div></div></div></div>
@@ -894,6 +949,7 @@ function ratingsTab(s,r){
 }
 function detail(){
   const s=spot(state.detail);
+  if(!s){state.detail=null;return home()}
   if(s.owner&&!s.pub&&!canOwner(s.id)){state.detail=null;return home()}
   const r=rec(s.id),v=s.owner?vend(s.id):null,owner=s.owner&&canOwner(s.id)&&state.view==='owner',ig=igOf(s);
   let h=`<div class="top"><button class="back" data-back="1">&larr; Back</button><div class="wm">${logo()}Lekke<em>Bru</em></div></div>`;
@@ -912,7 +968,7 @@ function detail(){
 }
 
 function dist(la1,lo1,la2,lo2){const R=6371000,t=x=>x*Math.PI/180,a=Math.sin(t(la2-la1)/2)**2+Math.cos(t(la1))*Math.cos(t(la2))*Math.sin(t(lo2-lo1)/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
-function nearby(lat,lng,name){const n=name.trim().toLowerCase();return vis().filter(x=>(x.lat!=null&&dist(x.lat,x.lng,lat,lng)<60)||x.name.toLowerCase()===n).map(x=>x.name)}
+function nearby(lat,lng,name){const n=name.trim().toLowerCase();return vis().filter(x=>(x.lat!=null&&dist(x.lat,x.lng,lat,lng)<60)||(x.name.toLowerCase()===n&&(x.lat==null||dist(x.lat,x.lng,lat,lng)<1000))).map(x=>x.name)}
 let _shortWarn=0;
 function parseLoc(str){str=String(str);const g=str.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);if(g)str=g[1]+','+g[2];if(/goo\.gl|maps\.app/i.test(str)&&Date.now()-_shortWarn>4000){_shortWarn=Date.now();toast('That short link has no location inside. Type the place name in Search for it instead.');return null}const m=String(str).match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})/);if(!m)return null;const la=+m[1],lo=+m[2];if(!(Math.abs(la)<=90&&Math.abs(lo)<=180)){toast('Those coordinates do not look right');return null}return [la,lo]}
 let _qT=null;
@@ -927,29 +983,37 @@ async function doFind(){const a=state.ad;if(!a)return;const q=(a.q||'').trim();
   if(!state.ad||state.ad.q!==a.q)return;
   a.sres=res.filter(r=>!a.lres.some(x=>x.lat!=null&&dist(x.lat,x.lng,r.lat,r.lng)<300));a.sbusy=false;renderKeep()}
 function wrapText(x,text,maxW){const words=String(text||'').split(/\s+/),lines=[];let cur='';words.forEach(w=>{const t=cur?cur+' '+w:w;if(x.measureText(t).width>maxW&&cur){lines.push(cur);cur=w}else cur=t});if(cur)lines.push(cur);return lines}
+let cardReady=null;
+async function sendCard(c){
+  if(navigator.canShare&&navigator.canShare({files:[c.file]})){
+    try{await navigator.share({files:[c.file],text:c.caption,title:'LekkeBru'});cardReady=null}
+    catch(e){if(e&&e.name==='AbortError')cardReady=null;else{cardReady=c;toast('Your card is ready. Tap Make a share card once more to send it.')}}
+    return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(c.file);a.download=c.file.name;document.body.appendChild(a);a.click();a.remove();
+  copyText(c.caption,()=>toast('Card saved. Caption copied.'));
+}
+function loadCardImg(src){return new Promise(res=>{const i=new Image(),t=setTimeout(()=>res(null),12000);i.crossOrigin='anonymous';i.onload=()=>{clearTimeout(t);res(i)};i.onerror=()=>{clearTimeout(t);res(null)};i.src=/^https?:/.test(src)?src+(src.indexOf('?')<0?'?':'&')+'card=1':src})}
 async function shareCard(s){
-  if(!s){return}
+  if(!s)return;
+  if(cardReady&&cardReady.id===s.id&&Date.now()-cardReady.at<120000){const c=cardReady;cardReady=null;return sendCard(c)}
   toast('Making the card...');
   const c=document.createElement('canvas');c.width=1080;c.height=1080;const x=c.getContext('2d');
   x.fillStyle='#2F6B4F';x.fillRect(0,0,1080,1080);
-  if(sbOn()){try{await loadShared()}catch(e){}}
-  const src=galleryItems(s).map(q=>q.src).find(Boolean);
-  if(!src)toast('No photo for this spot in the database yet. Reopen the app and try again.');
-  if(src){try{const im=await new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=rej;i.src=src});const k=Math.max(1080/im.width,1080/im.height);const w=im.width*k,h=im.height*k;x.drawImage(im,(1080-w)/2,(1080-h)/2,w,h)}catch(e){}}
+  let im=null;for(const q of galleryItems(s)){if(q.src){im=await loadCardImg(q.src);if(im)break}}
+  if(im){const k=Math.max(1080/im.width,1080/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,(1080-w)/2,(1080-h)/2,w,h);
+    const g0=x.createLinearGradient(0,0,0,220);g0.addColorStop(0,'rgba(0,0,0,0.55)');g0.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g0;x.fillRect(0,0,1080,220)}
   const g=x.createLinearGradient(0,360,0,1080);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,0.8)');x.fillStyle=g;x.fillRect(0,360,1080,720);
   x.fillStyle='#fff';x.font='bold 64px sans-serif';x.fillText('LekkeBru',60,110);
   const ig=igOf(s);
-  x.font='bold 88px sans-serif';let y=760;wrapText(x,s.name,960).slice(0,3).forEach(l=>{x.fillText(l,60,y);y+=100});
-  x.font='44px sans-serif';x.fillText((s.area||'')+(ig?'   @'+ig:''),60,y+20);
-  x.font='36px sans-serif';x.fillStyle='rgba(255,255,255,0.85)';x.fillText('Find it on LekkeBru',60,y+100);
-  x.fillText(spotLink(s),60,y+150);
+  x.font='bold 88px sans-serif';const lines=wrapText(x,s.name,960).slice(0,3);let y=1080-150-lines.length*100+20;lines.forEach(l=>{x.fillText(l,60,y,960);y+=100});
+  x.font='44px sans-serif';x.fillText((s.area||'')+(ig?'   @'+ig:''),60,y-15,960);
+  x.font='36px sans-serif';x.fillStyle='rgba(255,255,255,0.9)';x.fillText('Find it on lekkebru.com',60,y+50,960);
   const caption=s.name+(ig?' (@'+ig+')':'')+(s.area?' in '+s.area:'')+' on LekkeBru: '+spotLink(s);
-  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+  if(!blob){toast('Could not make the card. Try again.');return}
   const safe=String(s.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'spot';
-  const file=new File([blob],safe+'-lekkebru.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:caption,title:'LekkeBru'})}catch(e){}return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();a.remove();
-  copyText(caption,()=>toast('Card saved. Caption copied.'));
+  await sendCard({id:s.id,at:Date.now(),caption,file:new File([blob],safe+'-lekkebru.jpg',{type:'image/jpeg'})});
+  if(!im)toast('This spot has no photo yet, so the card is plain. Add one and make it again.');
 }
 function spotLink(s){const base=SITE;if(String(s.id).indexOf('db-')===0)return base+'#spot='+encodeURIComponent(s.id);if(s.lat==null)return base;return base+'#s='+[s.name.replace(/~/g,'-'),s.type==='mobile'?'m':'f',s.area.replace(/~/g,'-'),s.lat.toFixed(5),s.lng.toFixed(5)].map(encodeURIComponent).join('~')}
 function notifyMsg(s){const ig=igOf(s);return `Hi${ig?' @'+ig:''}! I just added "${s.name}" to LekkeBru, a new app for finding great coffee near you. You are on the map. Claim your listing for free to post your hours, today's specials and your menu: ${spotLink(s)}`}
@@ -960,7 +1024,6 @@ function newDraft(){return {mine:false,name:'',type:'fixed',area:state.far?'':(s
 function topBar(label){return `<div class="top"><button class="back" data-back="1">&larr; ${label}</button><div class="wm">${logo()}Lekke<em>Bru</em></div></div>`}
 function addView(){
   const a=state.ad;
-  const opts=[...new Set(areas().concat(['Somerset West','Sea Point','Green Point','Mouille Point']))];
   let h=topBar('Cancel')+`<div class="hero"><h1>Add a cart<br><em>or shop</em></h1><p>Tap the spot on the map, then give it a name. Everything else is optional.</p></div>`;
   if(a.dup&&a.dup.length)h+=`<div class="sp"><div class="eb">Possible duplicate</div><div class="ds" style="margin:6px 0">Already on the map nearby: <b>${a.dup.map(esc).join(', ')}</b>. Is it the same place?</div><button class="btn" data-adddup="1">It is different, add anyway</button> <button class="btn alt" data-back="1">Cancel</button></div>`;
   h+=`<div class="sec"><h3>Where is it?</h3>
@@ -1015,7 +1078,7 @@ function notifyPanel(s){
   else if(c.kind==='email'&&/.+@.+\..+/.test(c.val||''))main=`<a class="btn" href="mailto:${esc(c.val)}?subject=${encodeURIComponent('You are on LekkeBru')}&body=${enc}">Send by email</a>`;
   else if(ig)main=`<a class="btn" href="https://instagram.com/${ig}" target="_blank" rel="noopener">Open @${esc(ig)} on Instagram</a>`;
   else main=`<a class="btn" href="https://wa.me/?text=${enc}" target="_blank" rel="noopener">Pick a contact on WhatsApp</a>`;
-  return `<div class="sec"><h3>Let ${esc(s.name)} know</h3>
+  return `<div class="sec"><h3>Let ${esc(s.name)} know (optional)</h3>
     <div style="font-size:14px;color:var(--muted);line-height:1.45">Send them this message. It tells them they are on the map and gives them a link to claim the listing for free.</div>
     <div class="msgbox">${esc(msg)}</div>
     ${main} <button class="btn alt" data-share="${s.id}">Share...</button> <button class="btn alt" data-copymsg="${s.id}">Copy message</button>
@@ -1031,7 +1094,7 @@ function notifyPanel(s){
 function notifyView(){
   const s=spot(state.pid);
   let h=topBar(state.justAdded?'Back to map':'Back');
-  h+=state.justAdded?`<div class="hero"><h1>Added.<br><em>Thanks, bru.</em></h1><p>${esc(s.name)} is on your map. Now let them know.</p></div>`+(state.justAdded?fNudge():''):`<div class="hero"><h1>Let them<br><em>know</em></h1><p>Tell ${esc(s.name)} they are on LekkeBru.</p></div>`;
+  h+=state.justAdded?`<div class="hero"><h1>Added.<br><em>Thanks, bru.</em></h1><p>${esc(s.name)} is on the map.</p></div><div style="padding:14px 20px 0"><button class="btn full" data-seeadded="${s.id}">See it on the map</button></div>`+(state.justAdded?fNudge():''):`<div class="hero"><h1>Let them<br><em>know</em></h1><p>Tell ${esc(s.name)} they are on LekkeBru.</p></div>`;
   h+=`<div class="prev2" style="display:flex;gap:12px;align-items:center">${img(s,'thumb')}<div><div class="pv-name">${esc(s.name)}</div><div class="pv-sub">${typeLabel(s.type)} &middot; ${esc(s.area)}</div></div></div>`;
   h+=notifyPanel(s);
   h+=`<div style="padding:16px 20px 40px"><button class="btn full" data-seeadded="${s.id}">See it on the map</button></div>`;
@@ -1127,12 +1190,11 @@ async function submitAdd(){
     toast('Adding...');
     const did=await shareSpot(sp);
     if(did){
-      sp.id='db-'+did;sp.shared=true;sharedOk=true;SPOTS.push(sp);award('add',sp.id);
+      sp.id='db-'+did;sp.shared=true;sp.fresh=Date.now();sharedOk=true;SPOTS.push(sp);markAdded(sp.id);award('add',sp.id);
       if(a.photo){const row=await uploadShared(sp.id,a.photo,[],null);if(row){(shared[sp.id]=shared[sp.id]||[]).push(row);mine.push(row.id);saveMine()}else{vph[sp.id]=[{src:a.photo,tags:[],at:Date.now()}];saveVph()}}
     }
   }
   if(!sharedOk){
-    if(sbOn())toast('Saved on this phone, not shared yet ('+(lastShareErr||'no connection')+'). Tell Nardus.');
     if(a.photo)sp.photo=a.photo;
     SPOTS.push(sp);
     if(!saveSpots()){SPOTS.pop();state.adding=false;toast('Phone storage is full. Remove the photo and try again.');return}
@@ -1140,7 +1202,7 @@ async function submitAdd(){
   }
   state.adding=false;
   if(a.cval.trim()){cts[sp.id]={kind:a.ckind,val:a.cval.trim()};saveCts()}
-  toast(sharedOk?'Added for everyone':(sbOn()?'Saved on this phone only. It will be shared once the connection is ready.':'Saved on this phone'));
+  toast(sharedOk?'Added for everyone':(sbOn()?'Saved on this phone. It shares by itself next time you open the app with signal.':'Saved on this phone'));
   state.areaChosen=true;
   if(a.mine){state.rg={step:2,q:'',pid:sp.id,name:'',role:'Owner',contact:''};state.page='claim';state.area=sp.area;state.sel=sp.id;window.scrollTo(0,0);render();return}
   state.area=sp.area;state.sel=sp.id;state.page='notify';state.pid=sp.id;state.justAdded=true;lastFit=null;window.scrollTo(0,0);render();
@@ -1188,6 +1250,7 @@ async function postBought(){
   const nm=String(g.name||'').trim().slice(0,30);if(!nm){toast('Add your first name');return}
   state.posting=true;toast('Posting...');
   try{localStorage.setItem('lekkebru:name',nm)}catch(e){}
+  g.pid=await ensureShared(g.pid);
   const sp=spot(g.pid),tags=String(g.tags||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,6).map(x=>x.slice(0,30));
   let sharedPhoto=false;
   if(g.photo){
@@ -1196,7 +1259,7 @@ async function postBought(){
   }
   const ev={id:'l-'+Date.now(),spot_id:sp.id,name:nm,has_photo:!!g.photo,at:Date.now()};
   let sharedEv=false;
-  if(sbOn()){try{const r=await fetch(sbBase()+'/rest/v1/checkins',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({spot_id:dbRaw(sp.id),name:nm,has_photo:!!g.photo})});if(r.ok){const row=(await r.json())[0];if(row&&row.id){ev.id=row.id;sharedEv=true}}}catch(e){}}
+  if(sbOn()&&!isLocalId(sp.id)){try{const r=await fetch(sbBase()+'/rest/v1/checkins',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({spot_id:dbRaw(sp.id),name:nm,has_photo:!!g.photo})});if(r.ok){const row=(await r.json())[0];if(row&&row.id){ev.id=row.id;sharedEv=true}}}catch(e){}}
   if(sharedEv)liveShared.unshift(ev);else{liveLocal.push(ev);saveLive()}
   award('bought',sp.id);if(g.photo)award('photo',sp.id);state.bshare={id:sp.id,name:nm,tags,photo:g.photo||null};state.tab='map';
   state.posting=false;state.page=null;state.detail=null;state.bg=null;selectSpot(sp.id);
@@ -1208,7 +1271,7 @@ async function reverseArea(a){if(!a||a.area||a.lat==null)return;
 let pickMap=null,pickEl=null,pickMarker=null,pickLast=null;
 function ensurePick(){if(typeof L==='undefined')return null;
   if(!pickMap){pickEl=document.createElement('div');pickEl.className='pickmap';
-    pickMap=L.map(pickEl,{zoomControl:true,attributionControl:false,minZoom:6,maxZoom:19}).setView([-33.95,18.6],10);
+    pickMap=L.map(pickEl,{zoomControl:true,attributionControl:false,minZoom:2,maxZoom:19}).setView([20,5],2);
     L.tileLayer(TILE_URL,{maxZoom:19}).addTo(pickMap);
     pickMap.on('click',e=>{const a=state.ad;if(!a)return;a.lat=e.latlng.lat;a.lng=e.latlng.lng;a.locText='';a.sres=null;suggestArea(a);pickLast=a.lat+','+a.lng;render();reverseArea(a)})}
   return pickMap}
@@ -1219,14 +1282,14 @@ function mountPick(){const slot=document.getElementById('pickslot');if(!slot||st
   if(a.lat!=null){const k=a.lat+','+a.lng;if(!pickMarker)pickMarker=L.marker([a.lat,a.lng]).addTo(pickMap);else pickMarker.setLatLng([a.lat,a.lng]);
     if(pickLast!==k){pickMap.setView([a.lat,a.lng],17,{animate:false});pickLast=k}}
   else{if(pickMarker){pickMap.removeLayer(pickMarker);pickMarker=null}
-    if(pickLast!=='none'){const c=state.me||(SPOTS.find(x=>x.lat!=null&&x.area===state.area)||null);if(c)pickMap.setView([c.lat,c.lng],c.lat===(state.me&&state.me.lat)?14:13,{animate:false});else pickMap.setView([-33.95,18.6],10,{animate:false});pickLast='none'}}}
+    if(pickLast!=='none'){const c=state.me||(SPOTS.find(x=>x.lat!=null&&x.area===state.area)||null);if(c)pickMap.setView([c.lat,c.lng],c.lat===(state.me&&state.me.lat)?14:13,{animate:false});else pickMap.setView([20,5],2,{animate:false});pickLast='none'}}}
 function render(){
   const y=window.scrollY;
   document.getElementById('app').innerHTML=state.page==='bought'?boughtView():state.page==='owners'?ownersView():state.page==='osignin'?signinView():state.page==='add'?addView():state.page==='pin'?pinView():state.page==='notify'?notifyView():state.page==='claim'?claimView():state.detail?detail():home();
   window.scrollTo(0,y);
   mountMap();mountPick();
 }
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),Math.max(2400,String(t).length*60))}
 function exportAll(){
   const out={};
   Object.keys(db).forEach(id=>{const r=db[id],o={};
@@ -1254,7 +1317,7 @@ function openDetail(id,view,tab){state.detail=id;state.view=view||'customer';sta
 document.addEventListener('click',async e=>{
   if(state.qOpen&&!e.target.closest('.searchwrap'))closeSearch();
   if(e.target.closest('.wm')){const now=Date.now();wmTaps=wmTaps.filter(t=>now-t<4000);wmTaps.push(now);if(wmTaps.length>=5){wmTaps=[];askAdmin()}return}
-  const t=e.target.closest('[data-bwa],[data-sharecard],[data-bwano],[data-fclose],[data-rename],[data-rnsend],[data-rncancel],[data-fdone],[data-afind],[data-sspick],[data-apick],[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-ocheck],[data-opinsubmit],[data-spick],[data-schange],[data-nav],[data-save],[data-areapick],[data-install],[data-noinst],[data-chip],[data-share],[data-onav],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
+  const t=e.target.closest('[data-bwa],[data-retrysync],[data-sharecard],[data-bwano],[data-fclose],[data-rename],[data-rnsend],[data-rncancel],[data-fdone],[data-afind],[data-sspick],[data-apick],[data-pin],[data-pick],[data-open],[data-area],[data-back],[data-roast],[data-clear],[data-export],[data-shrate],[data-ocheck],[data-opinsubmit],[data-spick],[data-schange],[data-nav],[data-save],[data-areapick],[data-install],[data-noinst],[data-chip],[data-share],[data-onav],[data-setopen],[data-pub],[data-rmspecial],[data-additem],[data-delitem],[data-delphoto],[data-delmenu],[data-reset],[data-view],[data-main],[data-owner],[data-rate],[data-tab],[data-cover],[data-vroast],[data-addspot],[data-atype],[data-gps],[data-adddup],[data-submitadd],[data-seeadded],[data-notify],[data-claim],[data-crole],[data-submitclaim],[data-nkind],[data-nsave],[data-copymsg],[data-share],[data-ckind],[data-rmaddphoto],[data-pinit],[data-pingps],[data-savepin],[data-lock],[data-savehandle],[data-tagshare],[data-rmvph],[data-invite],[data-jpsave],[data-jpshare],[data-osignin],[data-oreg],[data-osignout],[data-osubmit],[data-sendcontrib],[data-sarea],[data-spick],[data-sqclear],[data-sgeo],[data-sadd],[data-geoback],[data-locate],[data-locno],[data-areago],[data-selclear],[data-bought],[data-bnrm],[data-bnpost],[data-evpick],[data-report],[data-owners],[data-claim],[data-rpick],[data-rback],[data-rsubmit],[data-rshare],[data-rrole]');
   if(!t)return;
   const d=t.dataset,id=state.detail;
   if(d.nav){state.tab=d.nav;state.detail=null;state.page=null;window.scrollTo(0,0);render()}
@@ -1290,6 +1353,7 @@ document.addEventListener('click',async e=>{
   else if(d.savepin!==undefined){const sp=spot(state.pid),p=state.pn;if(p.lat==null){toast('Set the location first');return}sp.lat=p.lat;sp.lng=p.lng;pins[sp.id]={lat:p.lat,lng:p.lng};savePins();state.page=null;state.detail=null;selectSpot(sp.id);toast('Pinned. Thanks!')}
   else if(d.lock!==undefined){state.admin=false;try{localStorage.removeItem(AKEY)}catch(e){}if(state.detail&&spot(state.detail)&&spot(state.detail).owner&&!spot(state.detail).pub&&!canOwner(state.detail))state.detail=null;if(state.sel&&spot(state.sel)&&spot(state.sel).owner&&!spot(state.sel).pub&&!canOwner(state.sel))state.sel=null;render();toast('Admin locked')}
   else if(d.savehandle){const v=String(state.hf||'').trim().replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');if(!v){toast('Type a handle first');return}hnd[d.savehandle]=hnd[d.savehandle]||{};hnd[d.savehandle].ig=v;saveHnd();state.hf='';render();toast('Handle saved');shareHandle(d.savehandle,v).then(ok=>{if(ok){hnd[d.savehandle].sent=true;saveHnd();render()}})}
+  else if(d.retrysync!==undefined){toast('Sharing...');await loadShared();await syncLocal();const w=waiting();render();if(w.spots+w.photos)toast('Not shared yet: '+(lastShareErr||lastPhotoErr||'no connection'))}
   else if(d.sharecard!==undefined){shareCard(spot(d.sharecard))}
   else if(d.tagshare){const sp=spot(d.tagshare),tg=state.tags.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6),ig=igOf(sp);shareText((tg.length?'I tagged '+tg.join(', ')+' at ':'Look what I found: ')+sp.name+(ig?' (@'+ig+')':'')+' on LekkeBru, a new app for finding great coffee near you. See it here: '+spotLink(sp))}
   else if(d.rmvph!==undefined){const arr=vph[id]||[];arr.splice(parseInt(d.rmvph,10),1);saveVph();state.mainIdx=0;render()}
@@ -1388,7 +1452,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.sq!==undefined){state.qOpen=true;const el=document.getElementById('sres');if(el)el.innerHTML=searchResults(state.q)}});
 document.addEventListener('keydown',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.sq===undefined)return;
   if(e.key==='Escape'){closeSearch();t.blur()}
-  else if(e.key==='Enter'){e.preventDefault();const first=document.querySelector('#sres [data-sarea],#sres [data-spick]');if(first)first.click();else if(state.q.trim().length>=2)geocodeTown(state.q.trim())}});
+  else if(e.key==='Enter'){e.preventDefault();const first=document.querySelector('#sres [data-sarea],#sres [data-sspick],#sres [data-spick]');if(first)first.click();else if(state.q.trim().length>=2)geocodeTown(state.q.trim())}});
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.amine!==undefined){state.ad.mine=t.checked;return}
@@ -1396,7 +1460,7 @@ document.addEventListener('change',async e=>{
   if(t.dataset.af==='locText'){const pl=parseLoc(t.value);if(pl){state.ad.lat=pl[0];state.ad.lng=pl[1];suggestArea(state.ad);render()}else if(t.value.trim())toast('Could not find coordinates in that');return}
   if(t.dataset.pf==='locText'){const pl=parseLoc(t.value);if(pl){state.pn.lat=pl[0];state.pn.lng=pl[1];render()}else if(t.value.trim())toast('Could not find coordinates in that');return}
   if(t.type==='file'&&t.dataset.upload==='vphoto'){
-    const id=t.dataset.spot||state.detail;
+    const id=await ensureShared(t.dataset.spot||state.detail);
     const raw=state.detail===id?state.tags:state.jptags;
     const tg=raw.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6).map(x=>x.slice(0,30));
     const firstTime=!(shared[id]&&shared[id].length)&&!(vph[id]&&vph[id].length);let added=0,sharedN=0,last=null;vph[id]=vph[id]||[];
@@ -1445,7 +1509,7 @@ Promise.all(['cafes.json','cafes-gauteng.json','cafes-alicante.json'].map(f=>fet
     SPOTS.push({id:id,name:a[1],type:'fixed',area:a[4]||'Cape Town',lat:a[2],lng:a[3],src:'osm',addr:a[5]||'',web:a[6]||''});added++});
   applyNameEdits();if(added||true){try{render()}catch(e){}}
 }).catch(()=>{});
-if(sbOn()){loadShared().then(syncLocal);setInterval(()=>{if(!document.hidden)loadShared()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShared()})}
+if(sbOn()){loadShared().then(syncLocal);setInterval(()=>{if(!document.hidden)loadShared()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShared().then(syncLocal)});window.addEventListener('online',()=>loadShared().then(syncLocal))}
 </script>
 </body>
 </html>

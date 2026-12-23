@@ -659,9 +659,24 @@ async function reportPhoto(pid){
   render();toast('Thanks, we will look at it');
   try{await fetch(sbBase()+'/rest/v1/reports',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({photo_id:pid})})}catch(e){}
 }
+// 23 Dec 2026: these four were linked by hand in the database. Bring over hearts, notes and photos still kept under the old phone ids.
+const RECOVER={'u-mxvlblyh':'Madness speciality coffee','u-mxvk70aw':'Swallow - speciality coffee','u-mxvkjyil':'Swallow - speciality coffee','u-mxzxl12a':'Eat my Trip'};
+function recoverOld(){Object.keys(RECOVER).forEach(o=>{if(spot(o)||!((vph[o]&&vph[o].length)||db[o]||hnd[o]||cts[o]||isSaved(o)))return;const y=SPOTS.find(x=>x.shared&&x.name===RECOVER[o]&&x.area==='Alicante');if(y)moveSpot({id:o},y.id)})}
+// An app left open keeps running the version it was opened with. When it comes back to the front, load the newest one.
+async function checkVersion(){
+  try{
+    if(!navigator.onLine||document.hidden||state.page||state.adding||state.posting||syncing)return;
+    const last=+sessionStorage.getItem('lekkebru:upd')||0;if(Date.now()-last<600000)return;
+    const me=[...document.scripts].filter(x=>!x.src).map(x=>x.textContent).sort((a,b)=>b.length-a.length)[0];
+    const r=await fetch('/',{cache:'no-store'});if(!r.ok)return;const h=await r.text();
+    if(h.length<50000||h.indexOf(me)>-1)return;
+    const a=document.activeElement;if(state.page||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
+    sessionStorage.setItem('lekkebru:upd',String(Date.now()));location.reload();
+  }catch(e){}
+}
 let syncing=false;
 async function syncLocal(){
-  if(!sbOn()||syncing||!state.spotsOk)return;syncing=true;let n=0,h=0,mv=0;const rl=relinks.length;
+  if(!sbOn()||syncing||!state.spotsOk)return;recoverOld();syncing=true;let n=0,h=0,mv=0;const rl=relinks.length;
   try{
     for(const sp of SPOTS.filter(x=>x.user&&!x.shared&&x.lat!=null&&(!x.imported||(vph[x.id]&&vph[x.id].length)))){
       if(!isLocalId(await ensureShared(sp.id)))mv++;
@@ -1512,7 +1527,7 @@ Promise.all(['cafes.json','cafes-gauteng.json','cafes-alicante.json'].map(f=>fet
     SPOTS.push({id:id,name:a[1],type:'fixed',area:a[4]||'Cape Town',lat:a[2],lng:a[3],src:'osm',addr:a[5]||'',web:a[6]||''});added++});
   markTwins();applyNameEdits();if(added||true){try{render()}catch(e){}}
 }).catch(()=>{});
-if(sbOn()){loadShared().then(syncLocal);setInterval(()=>{if(!document.hidden)loadShared()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShared().then(syncLocal)});window.addEventListener('online',()=>loadShared().then(syncLocal))}
+if(sbOn()){loadShared().then(syncLocal);setInterval(()=>{if(!document.hidden)loadShared()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShared().then(syncLocal).then(checkVersion)});setInterval(checkVersion,900000);window.addEventListener('online',()=>loadShared().then(syncLocal))}
 </script>
 </body>
 </html>

@@ -930,7 +930,9 @@ async function shareCard(s){
   toast('Making the card...');
   const c=document.createElement('canvas');c.width=1080;c.height=1080;const x=c.getContext('2d');
   x.fillStyle='#2F6B4F';x.fillRect(0,0,1080,1080);
+  if(sbOn()){try{await loadShared()}catch(e){}}
   const src=galleryItems(s).map(q=>q.src).find(Boolean);
+  if(!src)toast('No photo for this spot in the database yet. Reopen the app and try again.');
   if(src){try{const im=await new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=rej;i.src=src});const k=Math.max(1080/im.width,1080/im.height);const w=im.width*k,h=im.height*k;x.drawImage(im,(1080-w)/2,(1080-h)/2,w,h)}catch(e){}}
   const g=x.createLinearGradient(0,360,0,1080);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,0.8)');x.fillStyle=g;x.fillRect(0,360,1080,720);
   x.fillStyle='#fff';x.font='bold 64px sans-serif';x.fillText('LekkeBru',60,110);

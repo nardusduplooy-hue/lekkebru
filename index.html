@@ -278,7 +278,10 @@ const OWNERS={'narries-brew':{salt:'cd19c1c5661a0e9d642875cbd03d2814',hash:'e05a
 const OKEY='lekkebru:owned';
 const REG_WHATSAPP='27836678144',REG_EMAIL='';
 function canOwner(id){return state.admin||state.owned.indexOf(id)>-1}
-function vis(){return SPOTS.filter(x=>!x.owner||x.pub||canOwner(x.id))}
+function vis(){return SPOTS.filter(x=>!x.twin&&(!x.owner||x.pub||canOwner(x.id)))}
+// A map-data cafe that a visitor has also added shows once: the visitor's entry wins.
+function markTwins(){const U=SPOTS.filter(x=>x.user&&x.lat!=null).map(x=>({x,n:normName(x.name)})).filter(o=>o.n.length>3);
+  SPOTS.forEach(o=>{if(o.src!=='osm')return;const n=normName(o.name);o.twin=!(shared[o.id]||[]).length&&!commRat[o.id]&&!isSaved(o.id)&&U.some(u=>dist(u.x.lat,u.x.lng,o.lat,o.lng)<100&&(n.indexOf(u.n)===0||(n.length>3&&u.n.indexOf(n)===0)))})}
 function saveSpots(){try{localStorage.setItem(SKEY,JSON.stringify(SPOTS.filter(x=>x.user&&!x.shared)));return true}catch(e){return false}}
 function saveCts(){try{localStorage.setItem(CKEY,JSON.stringify(cts))}catch(e){}}
 function saveClaims(){try{localStorage.setItem(LKEY,JSON.stringify(claims))}catch(e){}}
@@ -540,7 +543,7 @@ async function loadShared(){
     if(r2.ok){const rows=await r2.json(),m={};rows.forEach(x=>{m[dbKey(x.spot_id)]=x.ig});sharedHnd=m}
   }catch(e){}
   try{await syncVendors()}catch(e){}
-  sbBusy=false;afterLoad();softRender();
+  markTwins();sbBusy=false;afterLoad();softRender();
 }
 let lastPhotoErr='';
 async function uploadShared(id,dataUrl,tags,author){
@@ -1507,7 +1510,7 @@ Promise.all(['cafes.json','cafes-gauteng.json','cafes-alicante.json'].map(f=>fet
     same.forEach(x=>{if(x.lat==null){x.lat=a[2];x.lng=a[3];x.pinSrc='osm';dup=true}else if(dist(x.lat,x.lng,a[2],a[3])<300)dup=true});
     if(dup)return;
     SPOTS.push({id:id,name:a[1],type:'fixed',area:a[4]||'Cape Town',lat:a[2],lng:a[3],src:'osm',addr:a[5]||'',web:a[6]||''});added++});
-  applyNameEdits();if(added||true){try{render()}catch(e){}}
+  markTwins();applyNameEdits();if(added||true){try{render()}catch(e){}}
 }).catch(()=>{});
 if(sbOn()){loadShared().then(syncLocal);setInterval(()=>{if(!document.hidden)loadShared()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShared().then(syncLocal)});window.addEventListener('online',()=>loadShared().then(syncLocal))}
 </script>

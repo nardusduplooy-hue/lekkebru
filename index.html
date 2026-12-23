@@ -564,9 +564,11 @@ const RENAME_ON=false;
 function myEdits(){try{return JSON.parse(localStorage.getItem('lekkebru:myedits')||'{}')}catch(e){return {}}}
 function applyNameEdits(){const E=Object.assign({},state.nameEdits||{},myEdits());SPOTS.forEach(sp=>{if(E[sp.id])sp.name=String(E[sp.id]).slice(0,60)})}
 let lastShareErr='';
+function newUuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}
 async function shareSpot(sp){
   if(!sbOn())return null;
-  try{const r=await fetch(sbBase()+'/rest/v1/spots',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify({name:sp.name,type:sp.type,area:sp.area,lat:sp.lat,lng:sp.lng,ig:sp.ig||null,note:sp.note||null})});if(!r.ok){lastShareErr='error '+r.status+': '+(await r.text()).slice(0,160);return null}lastShareErr='';const row=(await r.json())[0];return row&&row.id?row.id:null}catch(e){lastShareErr=String(e&&e.message||e).slice(0,160);return null}
+  const nid=newUuid();
+  try{const r=await fetch(sbBase()+'/rest/v1/spots',{method:'POST',headers:sbH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({id:nid,name:sp.name,type:sp.type,area:sp.area,lat:sp.lat,lng:sp.lng,ig:sp.ig||null,note:sp.note||null})});if(!r.ok){lastShareErr='error '+r.status+': '+(await r.text()).slice(0,160);return null}lastShareErr='';return nid}catch(e){lastShareErr=String(e&&e.message||e).slice(0,160);return null}
 }
 function syncSharedSpots(rows){
   for(let i=SPOTS.length-1;i>=0;i--)if(SPOTS[i].shared)SPOTS.splice(i,1);
